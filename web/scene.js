@@ -332,7 +332,7 @@ window.buildFarm = function (THREE, F) {
       const list = [], n = Math.floor((bl - 0.2) / b.step) + 1, off = (n - 1) * b.step / 2, gapR = b.rows === 1 ? 0 : b.rows === 2 ? 0.56 : 0.8 / (b.rows - 1);
       for (let r = 0; r < b.rows; r++) for (let i = 0; i < n; i++) list.push(Object.assign({ p: V(i * b.step - off, 0.18, (r - (b.rows - 1) / 2) * gapR), row: r }, k === "pumpkin" ? { r: (i % 2 ? 0.25 : -0.2) + Math.PI, k: 1 } : {}));
       const o = { crop: b.sim, small: { eggplant: 0.35, pumpkin: 0.2 }[k] || 0.05, stay: k === "eggplant", film: k === "eggplant" };
-      plant(g, geom(forms[k]()), leafM({ corn: 0.1, garlic: 0.8, radish: 0.9 }[k] || 0.35), list, o);
+      stage = 9; plant(g, geom(forms[k]()), leafM({ corn: 0.1, garlic: 0.8, radish: 0.9 }[k] || 0.35), list, o);
       if (fruit[k]) { const f = bag(); fruit[k].make(f); plant(g, geom(f), mat("#ffffff", { vertexColors: true, roughness: 0.45 }), list, { crop: b.sim, ripe: fruit[k].ripe.map(C), size: 1, stay: o.stay, film: o.film }); }
       mBeds.push({ name: b.name, crop: b.sim, p: P(b.c, k === "corn" ? 1.75 : 0.85), half: b.half });
     }
@@ -483,7 +483,7 @@ window.buildFarm = function (THREE, F) {
       c.list.forEach((p, i) => { O.position.copy(p.p); O.rotation.set(0, p.r, 0); const z = p.k * (c.ripe || c.bloom ? lift : k); O.scale.set(z, z * wilt, z); if (c.ripe) { O.scale.setScalar(z * (0.35 + 0.65 * k)); O.position.y += z * (1 - (0.35 + 0.65 * k)) * 0.3; } else if (c.bloom) O.scale.setScalar(z * (0.6 + 0.4 * k)); O.updateMatrix(); c.x.setMatrixAt(i, O.matrix); });
       c.x.instanceMatrix.needsUpdate = true;
     }
-    cover.m.visible = built >= 8 && d >= s.crops[cover.crop].s && d < 155;
+    cover.m.visible = built >= 9 && d >= s.crops[cover.crop].s && d < 155;
     // Степь зеленеет в мае и выгорает к августу
     steppe.color.set("#ffffff").lerp(q1.set("#a9c46a"), 0.75 * ease((d - 4) / 18) * (1 - ease((d - 62) / 40)));
     M.tuft.color.copy(q1.set("#ffffff").lerp(C("#86b04c"), 0.9 * ease((d - 4) / 18) * (1 - ease((d - 62) / 40))));

@@ -57,6 +57,7 @@ globals:
   - {id: idle, type: bool, initial_value: "false"}
   - {id: dry_run, type: bool, initial_value: "false"}
   - {id: ran, type: int, initial_value: "0"}             # битовая маска отработавших зон
+  - {id: film_pump, type: bool, initial_value: "false"}  # мотор плёнки и насос огорода вместе
   - {id: film_both, type: bool, initial_value: "false"}
   - {id: sent, type: int, initial_value: "0"}            # сообщений на телефон
 
@@ -105,6 +106,7 @@ interval:
           if (id(well).state && id(booster).state) id(both_pumps) = true;
           if (id(film_up).state && id(film_down).state) id(film_both) = true;
           if (id(booster).state && !id(tank_low).state) id(dry_run) = true;
+          if (id(booster).state && (id(film_up).state || id(film_down).state)) id(film_pump) = true;
           id(blind) = on && !open ? id(blind) + 1 : 0;
           id(blind_max) = std::max(id(blind_max), id(blind));
           if (id(well).state && !id(well_was)) id(well_starts)++;
@@ -171,6 +173,24 @@ script:
       - script.execute: finish
       - script.wait: finish
       - lambda: 'id(check)->execute(id(ran) == 0b100000001 && id(idle), "сухие зона 1 и микро ферма политы, маска " + to_string(id(ran)));'
+
+      # Свет отключили вечером, когда полита только первая зона: остаток поливается в тот же вечер
+      - lambda: 'id(ran) = 0; id(m2).publish_state(10); id(tank_full).publish_state(true); id(film_state) = 1;'
+      - script.execute: {id: tick, hour: 19, day: 60}
+      - wait_until: {condition: {lambda: 'return id(v2).state && id(booster).state;'}, timeout: 20s}
+      - lambda: 'id(job) = 0; id(cur) = -1; id(booted) = false; id(halt)->execute();'
+      - delay: 7s
+      - lambda: 'id(ran) = 0;'
+      - script.execute: {id: tick, hour: 19, day: 60}
+      - delay: 1s
+      # Плёнка пошла закрываться посреди полива: мотор ждёт, пока насос закончит со всеми грядками
+      - script.execute: {id: film_tick, hour: 20}
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute(id(ran) == 0b100000010 && id(beds_owed) == 0, "свет вернулся: политы только оставшиеся грядки, маска " + to_string(id(ran)));'
+      - delay: 1500ms
+      - lambda: 'id(check)->execute(id(film_state) == 0, "плёнка закрылась после полива");'
+      - delay: 4s
       - lambda: 'id(m2).publish_state(NAN); id(m6).publish_state(40);'
 
       - lambda: 'id(ran) = 0; id(tank_temp).publish_state(9);'
@@ -345,7 +365,7 @@ script:
       - lambda: 'id(m6).publish_state(12); id(n9).publish_state(id(n9).state * 14);'
       - script.execute: {id: start_cycle, job_id: 1}
       - wait_until: {condition: {switch.is_on: booster}, timeout: 9s}
-      - lambda: 'id(real_flow) = false; id(flow).publish_state(30);'
+      - lambda: 'id(real_flow) = false; id(flow).publish_state(12);'
       - wait_until: {condition: {lambda: 'return id(fault) != 0;'}, timeout: 15s}
       - lambda: 'id(flow).publish_state(0);'
       - delay: 2s
@@ -410,6 +430,7 @@ script:
           id(check)->execute(!id(overlap), "ни разу не открылись два клапана сразу");
           id(check)->execute(!id(both_pumps), "два насоса ни разу не работали вместе");
           id(check)->execute(!id(film_both), "плёнку ни разу не тянуло в обе стороны");
+          id(check)->execute(!id(film_pump), "мотор плёнки и насос огорода ни разу не работали вместе");
           id(check)->execute(!id(dry_run), "насос огорода ни разу не работал с пустыми баками");
           id(check)->execute(id(blind_max) <= 3, "насосы не давили в закрытые клапаны, худшее " + to_string(id(blind_max) * 100) + " мс");
           printf(id(fails) ? "ПРОВАЛЕНО: %d\n" : "ВСЕ ПРОВЕРКИ ПРОШЛИ\n", id(fails));

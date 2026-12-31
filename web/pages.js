@@ -79,7 +79,7 @@
   $("needp").textContent = `Нужно ${LPM} литров в минуту. В самый жаркий день картофель выпивает ${n(W.peak_pot, 1)} м³, огород и микро ферма ${n(BEDW, 1)} м³, за сезон около ${n(Math.round(W.total.reduce((a, b) => a + b) / 10) * 10)} м³.`;
   const GAP = 1 / 60, plan1 = h => { const m = W.minutes.slice(3).reduce((a, b) => a + b, 0) / 60 + 3 * GAP, g = W.minutes[0] * 3 / 60 + 2 * GAP, end = h + m, gs = Math.max(19, end); const me = gs + g + GAP + MC.min / 60; return { m, end, gs, ge: gs + g, me, fe: me + GAP + BEDW * 1000 / 20 / 60 }; };
   const showWell = () => {
-    const mb = store.meas("bucket"), md = store.meas("deep"), s = mb || +$("bucket").value, d = md === undefined ? +$("deep").value : md, q = 600 / s, head = W.head + d, use = Math.min(q, 50), h = W.peak_pot * 1000 / 60 / (q >= NEED * 1.95 ? NEED * 2 : Math.min(NEED, use)), win = 22 - api.start - (W.minutes[0] * 3 + MC.min) / 60;
+    const mb = store.meas("bucket"), md = store.meas("deep"), s = mb || +$("bucket").value, d = md === undefined ? +$("deep").value : md, q = 600 / s, head = W.head + d, use = Math.min(q, 50), h = W.peak_pot * 1000 / 60 / (q >= NEED * 1.95 ? NEED * 2 : Math.min(NEED, use)), win = 22 - api.start - (W.minutes[0] * 3 + MC.min + BEDW * 1000 / 20) / 60 - 7 * GAP;
     if (mb) $("bucket").value = mb; if (md !== undefined) $("deep").value = md; $("tryit").textContent = mb && md !== undefined ? "По вашим замерам:" : "Пока не измерили, можно подвигать ползунки:";
     $("bucketout").textContent = `${n(s)} с, это ${n(q)} л/мин`; $("deepout").textContent = `${n(d, d % 1 ? 1 : 0)} м, нужен напор ${n(head)} м`;
     $("verdict").textContent = (q >= NEED * 1.95 ? `Воды с запасом: можно поливать по две зоны сразу и закончить картофель за ${hm(h * 60)}.` : q >= NEED ? `Воды хватает: картофель поливается за ${hm(h * 60)}, четыре зоны по очереди.` : `Воды мало: поле нужно делить на ${Math.min(12, Math.ceil(4 * NEED / q))} зон вместо четырёх, полив займёт ${hm(h * 60)}.` + (h > win ? " За день не успеть: сажайте меньше картофеля или копите воду ещё в одном баке." : "")) + " " + lift(head);
@@ -162,6 +162,10 @@
     if (e.target.closest("[data-save]")) { const v = li.querySelector("textarea").value.trim(); if (!v) return; li.querySelector("textarea").remove(); li.dataset.sig = ""; if (x && v !== x.x) store.editNote(id, v); showNotes(); }
     if (e.target.closest("[data-cancel]")) { li.querySelector("textarea").remove(); li.dataset.sig = ""; showNotes(); }
   });
+  // Внутри Claude обычная ссылка на файл не сохраняет его, там есть своя функция
+  const film = $("getfilm"); if (film && window.claude && window.claude.use) window.claude.use("downloads").then(d => {
+    if (d) film.addEventListener("click", async e => { e.preventDefault(); say("Готовлю видео…"); try { await d.save({ filename: "avtoferma-2027.mp4", data: await (await fetch("film.mp4")).blob() }); } catch (x) { say("Видео не сохранилось. Оно есть в архиве, который пришёл в чат."); } });
+  }).catch(() => {});
   $("report").addEventListener("click", async () => { const t = report(), ok = await toClip(t); if (ok) return say("Отчёт скопирован. Его можно отправить мне в чат."); const p = $("reporttext"); p.hidden = false; p.textContent = t; const r = document.createRange(), s = getSelection(); r.selectNodeContents(p); s.removeAllRanges(); s.addRange(r); say("Отчёт выделен, скопируйте его"); });
 
   store.on((kind, id) => {

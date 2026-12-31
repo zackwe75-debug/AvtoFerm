@@ -201,9 +201,10 @@ def build():
             i = [j for j, d in enumerate(days) if d.month == m]
             part = float(np.percentile(x[i].max(0), 75)) / top if i else 0.0
             share[key, m] = min(1.0, part) if part > 0.03 else 0.0
-    # В сентябре на грядках ещё стоят перец, свёкла и морковь, а земля теряет около 40% от июльского.
+    # В сентябре на грядках ещё стоят перец, свёкла, морковь, баклажан и тыква, а земля теряет около 40% от июльского.
     # Лишнего не польёт: мокрую грядку контроллер пропускает по датчику.
-    share["gar", 9] = max(share["gar", 9], 0.4)
+    for key in ("gar", "mic"):
+        share[key, 9] = max(share[key, 9], 0.4)
     total = [float(x.sum(0).mean()) for x in (pot, gar, mic)]
     f_min = [peak_p * a / crop_m2 * 1000 / q * 60 for a, q in zip(f_area, f_flow)]
     g_min, m_min = peak_g / 3 * 1000 / g_flow * 60, peak_m * 1000 / m_flow * 60
@@ -322,7 +323,8 @@ def main():
             it["q"] = [it["q"]]
         return it
 
-    shop = [dict(g, items=[item(it) for it in g["items"]]) for g in SHOP]
+    fert_kg = sum(math.ceil(r["field"] + r["garden"]) for r in Q["fert"]["rows"])
+    shop = [dict(g, note=(g.get("note") or "").replace("{FERT}", f"{fert_kg:.0f}"), items=[item(it) for it in g["items"]]) for g in SHOP]
     seeds = [item(it) for it in SEEDS]
     every = [it for g in shop for it in g["items"]]
     D["budget"] = dict(cny=[sum(it["cny"][i] for it in every if it.get("cny")) for i in (0, 1)], kg=sum(it.get("w", 0) for it in every),

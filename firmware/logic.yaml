@@ -36,7 +36,9 @@ globals:
   - {id: todo, type: int, initial_value: "0"}                        # осталось на сегодня
   - {id: left, type: int, initial_value: "0", restore_value: true}   # не успели вчера, начать с них
   - {id: owed, type: int, initial_value: "0", restore_value: true}   # сегодня ещё не политы: нужны, если отключат свет
-  - {id: cur, type: int, initial_value: "-1"}                        # какая зона поля идёт сейчас
+  - {id: beds_owed, type: int, initial_value: "0", restore_value: true}  # какие грядки ещё ждут воду сегодня: биты 0-2 огород, 3 микро ферма
+  - {id: beds, type: int, initial_value: "15"}                       # какие грядки взять в этот запуск
+  - {id: cur, type: int, initial_value: "-1"}                        # какая зона идёт сейчас
   - {id: booted, type: bool, initial_value: "false"}                 # остаток после отключения света уже учтён
   # День года, в который дело уже сделано: после отключения света полив не повторится
   - {id: field_day, type: int, initial_value: "-1", restore_value: true}
@@ -51,7 +53,7 @@ globals:
 
 number:
   - {platform: template, id: day_start, name: "Начало полива, час", min_value: 5, max_value: 12, step: 1, initial_value: "6", restore_value: true, optimistic: true}
-  - {platform: template, id: garden_at, name: "Огород, час", min_value: 6, max_value: 21, step: 1, initial_value: "19", restore_value: true, optimistic: true}
+  - {platform: template, id: garden_at, name: "Огород, час", min_value: 6, max_value: 20, step: 1, initial_value: "19", restore_value: true, optimistic: true}
   - {platform: template, id: day_end, name: "Конец полива, час", min_value: 13, max_value: 23, step: 1, initial_value: "22", restore_value: true, optimistic: true}
   - {platform: template, id: rain_skip, name: "Не поливать поле, если обещают дождь от", min_value: 3, max_value: 30, step: 1, initial_value: "8", restore_value: true, optimistic: true, unit_of_measurement: "мм"}
   - {platform: template, id: film_open_at, name: "Открыть плёнку выше", min_value: 18, max_value: 35, step: 1, initial_value: "25", restore_value: true, optimistic: true, unit_of_measurement: "°C"}
@@ -99,7 +101,7 @@ button:
     on_press:
       - lambda: |-
           id(job) = 0;
-          id(todo) = id(owed) = 0;
+          id(todo) = id(owed) = id(beds_owed) = 0;
           id(halt)->execute();
           id(status).publish_state("Остановлено вручную");
   - platform: template
@@ -154,6 +156,9 @@ script:
           if (id(fault) >> (job_id - 1) & 1) { id(status).publish_state("Авария на этой линии не сброшена, полив запрещён"); return; }
           if (id(job) != 0 || id(ctl).active_valve().has_value()) return;
           if (id(stop_ms) && millis() - id(stop_ms) < ${settle_ms}) { id(status).publish_state("Закрываю клапаны, повторите через минуту"); return; }
+          if (job_id == 1 && id(film_move).is_running()) { id(status).publish_state("Едет плёнка, огород полью через несколько минут"); return; }
+          int want = id(beds); id(beds) = 15;
+          if (job_id == 1) id(beds_owed) = 0;
           bool frost = !std::isnan(id(air_temp).state) && id(air_temp).state < 3.0f;
           if (job_id == 1 && !id(tank_low).state) {
             id(status).publish_state("Баки пусты, огород не полит. Сейчас долью"); return;
@@ -175,7 +180,7 @@ script:
             // Нет данных с датчика: поливаем по норме, засуха опаснее лишней воды
             bool dry = std::isnan(wet[i]) || wet[i] < limit;
             uint32_t sec = (uint32_t) (base[i] * (potato ? kp[mon] : i == 8 ? km[mon] : kg[mon]) * extra);
-            bool go = job_id == (potato ? 2 : 1) && dry && sec > 0 && !frost && (!potato || (id(potato_on).state && (id(mask) >> (i - 3) & 1)));
+            bool go = job_id == (potato ? 2 : 1) && dry && sec > 0 && !frost && (potato ? id(potato_on).state && (id(mask) >> (i - 3) & 1) : want >> (i == 8 ? 3 : i) & 1);
             ESP_LOGI("poliv", "zone %d: wet=%.1f limit=%.1f sec=%u -> %s", i + 1, wet[i], limit, (unsigned) sec, go ? "RUN" : "skip");
             if (go) { id(ctl).set_valve_run_duration(i, sec); en[i]->turn_on(); queued++; }
             else en[i]->turn_off();
@@ -195,6 +200,7 @@ script:
               id(status).publish_state("Вода в баках холодная, огород полью завтра"); return;
             }
             id(cold_days) = 0;
+            for (int i : {0, 1, 2, 8}) if (en[i]->state) id(beds_owed) |= 1 << (i == 8 ? 3 : i);
           }
           if (queued == 0 && !fill) {
             id(status).publish_state(frost ? "Холоднее +3 °C, полив пропущен" : job_id == 3 ? "Баки уже полные" : "Земля влажная, полив не нужен");
@@ -211,6 +217,7 @@ script:
     then:
       - lambda: |-
           id(fault) |= bit;
+          if (bit == 1) id(beds_owed) = 0;  // линия из баков встала: завтра новая попытка
           auto now = id(ferma_time).now();
           id(fault_day) = now.is_valid() ? now.day_of_year : -1;
           if (bit != 8) { id(job) = 0; id(halt)->execute(); }
@@ -224,7 +231,7 @@ script:
     then:
       - lambda: |-
           if (id(job) != 1) return;
-          id(job) = 0;
+          id(job) = id(beds_owed) = 0;
           id(booster).turn_off();
           id(halt)->execute();
           id(status).publish_state("Баки опустели, огород полит не весь. Сейчас долью");
@@ -276,6 +283,7 @@ script:
               id(halt)->execute();
               id(status).publish_state("Время полива вышло, всё закрыто");
             }
+            id(beds_owed) = 0;
             if (id(todo)) {
               id(left) = id(todo);
               id(todo) = id(owed) = 0;
@@ -292,6 +300,9 @@ script:
             return;
           }
           if (settling) return;
+          if (evening && id(film_move).is_running()) return;  // блок 24 В один: сначала плёнка доедет
+          // Свет отключили посреди вечернего полива: дать воду грядкам, до которых не дошла очередь
+          if (evening && id(garden_day) == day && id(beds_owed)) { id(beds) = id(beds_owed); id(start_cycle)->execute(1); return; }
           if (evening && id(garden_day) != day) { id(garden_day) = day; id(start_cycle)->execute(1); return; }
           if (evening && id(fill_day) != day) { id(fill_day) = day; id(start_cycle)->execute(3); return; }
           if (id(field_day) != day) {
@@ -321,8 +332,8 @@ script:
       - switch.turn_off: film_up
       - switch.turn_off: film_down
       - delay: 500ms
-      # Один блок 24 В на мотор и на насос огорода: вместе они его перегрузят
-      - wait_until: {condition: {switch.is_off: booster}}
+      # Один блок 24 В на мотор и на насос огорода: вместе они его перегрузят. Ждём конца полива, а не паузы между зонами
+      - wait_until: {condition: {lambda: 'return id(job) != 1 && !id(booster).state;'}}
       - lambda: |-
           id(film_state) = open ? 1 : 0;
           if (open) id(film_up).turn_on(); else id(film_down).turn_on();
@@ -354,13 +365,14 @@ interval:
           auto z = id(ctl).active_valve();
           bool pumping = id(well).state || id(booster).state;
           // Зона поля отработала: вычеркнуть её из долга
-          int on = id(job) == 2 && z.has_value() ? (int) *z : -1;
-          if (id(job) == 2 && on != id(cur) && id(cur) >= 3) id(owed) &= ~(1 << (id(cur) - 3));
-          id(cur) = on;
+          int z_now = (id(job) == 1 || id(job) == 2) && z.has_value() ? (int) *z : -1;
+          if (id(job) == 2 && z_now != id(cur) && id(cur) >= 3 && id(cur) < 7) id(owed) &= ~(1 << (id(cur) - 3));
+          if (id(job) == 1 && z_now != id(cur) && (id(cur) == 8 || (id(cur) >= 0 && id(cur) < 3))) id(beds_owed) &= ~(1 << (id(cur) == 8 ? 3 : id(cur)));
+          id(cur) = z_now;
           // Баки включили кнопкой клапана, когда они уже полные: момент заполнения не придёт
           if (z.has_value() && *z == 7 && id(tank_full).state) { id(tank_filled)->execute(); return; }
           bool low = pumping && z.has_value() && q < norm[*z] * 0.4f;
-          bool burst = pumping && z.has_value() && *z != 7 && q > norm[*z] * 1.6f;
+          bool burst = pumping && z.has_value() && *z != 7 && q > norm[*z] * (*z < 3 || *z == 8 ? 1.25f : 1.6f);  // маленький насос больше 12-17 л/мин не даёт, порог для него ниже
           bool leak = !pumping && !z.has_value() && q > 1.0f && !(id(fault) & 8);
           id(bad_flow_s) = low || leak ? id(bad_flow_s) + 1 : 0;
           id(burst_s) = burst ? id(burst_s) + 1 : 0;

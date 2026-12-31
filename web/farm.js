@@ -36,7 +36,7 @@
   });
   const eventAt = (d, s) => { let best = null; for (const e of events[s]) if (e.d <= d && e.d > d - (e.n || 4) && (!best || e.w + (e.d - d) * 0.8 >= best.w + (best.d - d) * 0.8)) best = e; return best ? best.t : ""; };
   const zoneName = z => z < 3 ? `Огород, зона ${z + 1}` : z === 8 ? "Микро ферма" : z < 7 ? `Картофель, зона ${z - 2}` : "Баки наполняются";
-  const fromTanks = z => z < 3 || z === 8, lpm = z => z === 8 ? F.micro.flow / 60 : z < 7 ? W.flow[z] / 60 : NEED;
+  const fromTanks = z => z < 3 || z === 8, lpm = z => z === 8 ? F.micro.flow / 60 : z < 7 ? W.flow[z] / 60 : 20;
   const nowOn = (plan, h) => plan ? plan.findIndex(r => r && h >= r[0] && h < r[1]) : -1;
   const dayEvent = (life, h) => { const z = nowOn(life.plan(life.now.d), h); return z >= 0 ? zoneName(z) : life.now.wet > 0.1 ? "Идёт дождь" : life.now.e < -4 ? "Ночь: клапаны закрыты" : life.now.d > 40 && life.now.d < 155 ? (life.now.open ? "Плёнка открыта, грядки проветриваются" : "Плёнка закрыта, под ней теплее") : ""; };
 
@@ -102,7 +102,7 @@
     // ---------- Подписи на модели ----------
     const A = farm.anchors, L = life.anchors, nick = { "Салат, укроп, кинза": "Салат, зелень", "Перец сладкий": "Перец", "Томат ранний": "Томат", "Томат черри": "Томат" }, on = (g, x, y, z) => farm.loc(g, x, y, z);
     const tags = [
-      ...A.beds.map(b => ({ v: ["garden"], t: nick[b.name] || b.name, p: () => b.p, z: b.zone - 1, s: 7 })), ...A.micro.map(b => ({ v: ["micro"], t: b.name, p: () => b.p, z: 8, s: 8, when: b.crop })), ...A.zones.map((p, i) => ({ v: ["field", "top"], t: `Картофель ${i + 1}`, p: () => p, z: 3 + i, s: 3 })),
+      ...A.beds.map(b => ({ v: ["garden"], t: nick[b.name] || b.name, p: () => b.p, z: b.zone - 1, s: 7 })), ...A.micro.map(b => ({ v: ["micro"], t: b.name, p: () => b.p, z: 8, s: 8.8, when: b.crop })), ...A.zones.map((p, i) => ({ v: ["field", "top"], t: `Картофель ${i + 1}`, p: () => p, z: 3 + i, s: 3 })),
       { v: ["all"], t: "Огород", p: () => A.beds[5].p, s: 6 }, { v: ["all"], t: "Картофель", p: () => A.zones[1].clone().lerp(A.zones[2], 0.5), s: 3 },
       { v: ["all", "garden", "top"], t: "Баки", p: () => A.tank, s: 5, z: 7 }, { v: ["all", "top"], t: "Микро ферма", p: () => A.microC, s: 8, z: 8 }, { v: ["all", "field", "top"], t: "Скважина", p: () => A.well, s: 1 }, { v: ["field", "top"], t: "Шланг 32 мм", p: () => A.hose, s: 2 }, { v: ["field"], t: "Клапаны поля", p: () => A.nodeB, s: 2 }, { v: ["garden"], t: "Плёнка", p: () => A.tunnel, s: 7 },
       ...[["Насос внутри", 0.08, 0.45, 0, 1], ["Обратный клапан", -0.18, 0.88, 0, 1], ["Фильтр и манометр", -0.5, 0.98, 0, -1], ["Регулятор", -0.75, 0.55, 0, -1]].map(a => ({ v: ["well"], t: a[0], p: () => on(F.well, a[1], a[2], a[3]), s: 1, side: a[4] })), { v: ["well"], t: "Щит", p: () => A.shield, s: 1 },
