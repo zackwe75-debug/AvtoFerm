@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Огород на продажу</title>
+<meta name="claude:search" content="План огорода на продажу на 2027 год: какие овощи выгоднее на метр, когда сажать, поливать и собирать, уход по шагам, минеральные удобрения, семена с китайскими запросами. Три плана вложений по уровню необходимости и калькулятор дохода. Столбики из ящиков с овощами, крупные овощи и лестница покупок нарисованы в 3D. Бизнес-план фермы, рентабельность грядок.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--FONTS-->
+<style>
+:root{color-scheme:light dark;--beet:#5b0f38;--deep:#430a29;--tag:#ffc81e;--bg:light-dark(#fff,#1a0610);--ink:light-dark(#2a0718,#fdeef4);--dim:light-dark(#6d4a5b,#cfa9bb);--soft:light-dark(#fbe9f0,#2e0c1e);--line:light-dark(#ecd0dc,#4a1c33);--hot:light-dark(#8c1450,#ffc81e);--grow:light-dark(#3f8f2f,#7cc65a);--water:light-dark(#1b77c9,#6cb6f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.tag b,nav a{font-family:"Yanone Kaffeesatz",Onest,"Arial Narrow",Arial,sans-serif;font-weight:700;line-height:1;text-wrap:balance}
+h1{font-size:clamp(46px,8.4vw,104px);margin:0;line-height:.9}
+h2{font-size:clamp(38px,5.4vw,64px);margin:0 0 14px}
+h3{font-size:30px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}a{color:inherit;text-underline-offset:3px}
+.band{padding-block:clamp(44px,7vw,96px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:auto}
+.lead{font-size:18px;color:var(--dim)}
+small,.small{font-size:14px;color:var(--dim)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:8px 16px;font-weight:600}
+:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+nav{position:sticky;top:0;z-index:9;background:var(--deep);color:#fff;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 max(5vw,10px)}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;font-size:22px;padding:14px 12px 11px;text-decoration:none;border-bottom:4px solid transparent}
+nav a.on{border-color:var(--tag)}
+
+/* Первый экран */
+.hero{background:var(--beet);color:#fff;height:190svh;position:relative}
+.pin{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden}
+.stage{position:absolute;inset:0;touch-action:pan-y}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pin header{position:absolute;z-index:2;left:max(5vw,16px);right:max(5vw,16px);top:clamp(24px,6svh,72px);pointer-events:none}
+.pin header p{font-size:clamp(16px,1.6vw,20px);max-width:36ch;margin-top:14px}
+.tag{position:absolute;left:0;top:0;background:var(--tag);color:#2a0718;border-radius:5px;padding:5px 6px 3px;text-align:center;font-size:13px;line-height:1.15;font-weight:600;white-space:nowrap;box-shadow:0 5px 0 #0003;transition:opacity .25s;opacity:0;pointer-events:none;transform-origin:50% 100%}
+.tag b{display:block;font-size:25px}
+.foot{position:absolute;z-index:2;left:max(5vw,16px);right:max(5vw,16px);bottom:14px;font-size:14px;color:#ffdbe8;margin:0;pointer-events:none}
+.key{background:var(--tag);color:#2a0718}
+.key .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+.key .num{font-size:clamp(48px,6vw,80px);display:block;white-space:nowrap}
+.key p{margin:4px 0 0}
+
+/* Культуры */
+.crops{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.crops>.view{position:sticky;top:51px;height:calc(100svh - 51px);background:var(--beet);overflow:hidden;color:#fff}
+.view .name{position:absolute;z-index:2;left:24px;right:24px;top:22px;display:flex;justify-content:space-between;gap:12px;align-items:start;pointer-events:none}
+.view .name b{font:700 clamp(38px,5vw,68px)/.9 "Yanone Kaffeesatz",Onest,"Arial Narrow",sans-serif}
+.view .tag{position:static;opacity:1;flex:none}
+.crop{padding:44px max(5vw,20px) 44px clamp(20px,4vw,56px);border-bottom:1px solid var(--line)}
+.crop h3{font-size:clamp(34px,4vw,48px)}
+.why{font-size:18px}
+dl{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px 14px;margin:18px 0}
+dt{color:var(--dim)}dd{margin:0}
+.money{display:flex;flex-wrap:wrap;gap:8px 28px;margin:16px 0}
+.money .num{font-size:40px;color:var(--hot);display:block;white-space:nowrap}
+ol.do{padding-left:1.3em;margin:8px 0 16px}ol.do li{margin-bottom:6px}
+.risk{background:var(--soft);border-radius:10px;padding:12px 16px;margin:0}
+.no{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+.no p{margin:0}
+
+/* Схема грядок */
+.beds{display:grid;gap:26px 48px;grid-template-columns:2fr 1fr;margin-top:22px}
+.plot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:light-dark(#d9b88e,#5a3f2a);padding:10px;border-radius:12px}
+.plot.m{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plot div{min-height:74px;border-radius:6px;padding:8px;background:#5a3a26;color:#fff;font-size:14px;font-weight:600;line-height:1.2;display:flex;flex-direction:column;justify-content:space-between;border-bottom:7px solid var(--c)}
+.plot span{font-weight:400;font-size:13px;opacity:.85}
+.plot .film{box-shadow:inset 0 0 0 2px #cfeaff}
+
+/* Календарь */
+.cal{margin-top:22px;position:relative}
+.cal .row{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:10px;min-height:38px;border-top:1px solid var(--line)}
+.track{position:relative;height:22px}
+.track i{position:absolute;top:0;height:100%;border-radius:4px;min-width:6px}
+.i1{background:#b06cc9}.i2{background:var(--water)}.i3{background:var(--grow)}
+.mon{display:grid;grid-template-columns:repeat(8,1fr);font-size:13px;color:var(--dim)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:12px}.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 32px;margin-top:40px}
+.months ul{margin:0;padding-left:1.1em}.months li{margin-bottom:5px}
+
+/* Полив */
+.wet{background:light-dark(#0f5fa8,#0b3258);color:#fff}
+.wet .lead,.wet small{color:#d5eaff}
+.day{position:relative;height:92px;margin:26px 0 8px;background:#ffffff1f;border-radius:10px;overflow:hidden}
+.day div{position:absolute;top:0;bottom:0;padding:10px 8px;font-weight:600;line-height:1.2;font-size:14px;overflow:hidden}
+.hours{display:flex;justify-content:space-between;font-size:13px;color:#d5eaff}
+.heat{display:grid;grid-template-columns:104px repeat(5,minmax(0,1fr));gap:4px;margin-top:26px;font-size:15px}
+.heat b{font-weight:600;align-self:center}.heat span{text-align:center;padding:9px 0;border-radius:5px;font-weight:600}
+.heat .h{padding:2px;font-weight:400;font-size:14px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 36px;margin-top:36px}
+
+/* Удобрения и покупки */
+.fert{margin-top:20px}
+.fert article{display:grid;grid-template-columns:1.1fr 1fr 1.3fr 2fr;gap:6px 26px;padding:18px 0;border-top:1px solid var(--line)}
+.fert h3{font-size:27px;margin:0}
+.warn{background:var(--tag);color:#2a0718;border-radius:12px;padding:16px 20px;max-width:none;margin-top:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:20px 0 44px}
+.tile{background:var(--soft);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.tile img{width:100%;height:150px;object-fit:contain}
+.tile h4{margin:0;font-size:17px;line-height:1.25}.tile p{margin:0;font-size:14px}
+.tile .q{margin-top:auto;display:grid;gap:8px}
+.copy{background:var(--beet);color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;font-weight:500;line-height:1.3}
+.copy em{font-style:normal;font-weight:700;color:var(--tag);flex:none;font-size:14px}
+
+/* Планы */
+.plans{background:var(--beet);color:#fff}
+.plans .lead,.plans small{color:#ffd3e3}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:22px 0 0}
+.pick button{background:#ffffff1c;color:#fff;padding:14px 16px 10px;text-align:left;font-weight:500;line-height:1.3}
+.pick b{display:block;font:700 34px/1 "Yanone Kaffeesatz",Onest,"Arial Narrow",sans-serif}
+.pick button[aria-pressed=true]{background:var(--tag);color:#2a0718}
+.stairs{position:relative;height:min(62svh,620px);min-height:330px;margin:0 calc(-1*max(5vw,16px))}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 32px}
+.sum .num{font-size:clamp(28px,3.6vw,46px);white-space:nowrap;display:block;color:var(--tag)}
+.split{display:flex;height:52px;border-radius:8px;overflow:hidden;margin:26px 0 8px}
+.split i{height:100%}
+.split-l{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px}.split-l i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:7px}
+.lv{margin-top:44px;transition:opacity .3s}.lv.off{opacity:.62}
+.lv header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;border-bottom:4px solid var(--c);padding-bottom:10px}
+.lv header h3{font-size:42px;margin:0}
+.lv header span{margin-left:auto;font-weight:700;white-space:nowrap}
+.g{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.5fr) 190px;gap:4px 26px;padding:14px 0;border-bottom:1px solid #ffffff2b}
+.g b{font-weight:600}.g .c{text-align:right;white-space:nowrap;font-weight:600}
+.g details{grid-column:1/-1;font-size:14px;color:#ffd3e3}.g summary{cursor:pointer;min-height:32px;padding-top:4px}
+.lv.off .state{display:inline}.state{display:none;font-size:14px;color:#ffd3e3}
+
+/* Калькулятор */
+.calc{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px 56px;align-items:start;margin-top:20px}
+.calc table{width:100%;border-collapse:collapse}
+.calc td,.calc th{padding:5px 6px 5px 0;text-align:left;border-bottom:1px solid var(--line);font-weight:400}
+.calc th{font-size:14px;color:var(--dim)}
+.calc td:last-child,.calc th:last-child{text-align:right;white-space:nowrap;font-weight:600;padding-right:0}
+.calc input[type=number]{width:100%;max-width:96px;height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 8px}
+.out{position:sticky;top:76px;background:var(--soft);border-radius:16px;padding:22px}
+.out .num{font-size:64px;color:var(--hot);display:block;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
+.out button{background:var(--beet);color:#fff}
+.sell{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 44px;margin-top:20px}
+.src{columns:2;column-gap:48px;font-size:14px;padding-left:1.2em}.src li{break-inside:avoid;margin-bottom:6px}
+#toast{position:fixed;z-index:20;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--tag);color:#2a0718;font-weight:600;border-radius:10px;padding:12px 18px;transition:transform .25s;max-width:92vw}
+#toast.on{transform:translate(-50%,0)}
+.flat .hero{height:auto}.flat .stage,.flat .crops>.view,.flat .stairs{display:none}.flat .pin{position:static;height:auto;min-height:0;padding:80px 0 60px}.flat .pin header{position:static;padding:0 max(5vw,16px)}.flat .foot{display:none}.flat .crops{display:block}
+
+@media(max-width:900px){
+ .key .in,.no,.months,.rules,.sell,.sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crops{display:block}.crops>.view{height:38svh;min-height:250px;z-index:3}
+ .crop{padding:30px max(5vw,16px)}.crops{--top:calc(38svh + 60px)}
+ .fert article{grid-template-columns:1fr 1fr}.fert article p{grid-column:1/-1}
+ .calc,.beds{grid-template-columns:minmax(0,1fr)}.out{position:static}
+}
+@media(max-width:560px){
+ .day .w{display:none}
+ .key .in,.no,.months,.rules,.sell,.src{grid-template-columns:minmax(0,1fr);columns:1}
+ .view .name{left:16px;right:16px;top:14px}
+ .cal .row{grid-template-columns:78px minmax(0,1fr);font-size:14px}.heat{grid-template-columns:78px repeat(5,minmax(0,1fr));font-size:14px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{padding:10px}.tile img{height:104px}.copy{flex-direction:column;align-items:start;gap:2px;padding:8px 10px;font-size:14px}
+ .pick button{padding:10px 7px 8px;font-size:13px;white-space:nowrap;letter-spacing:-.02em}.pick b{font-size:clamp(19px,5.6vw,23px);letter-spacing:0}.pick{gap:6px}.foot{font-size:13px;bottom:8px}.day div{padding-inline:4px}
+ .g{grid-template-columns:minmax(0,1fr) auto}.g>span{grid-column:1/-1;grid-row:2}.stairs{height:44svh}
+ .day div{font-size:13px;padding:8px 5px}dl{grid-template-columns:5.6em minmax(0,1fr)}
+ .plot{grid-template-columns:repeat(3,minmax(0,1fr))}.calc td:first-child{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.hero{height:100svh}}
+</style>
+</head>
+<body>
+<section class="hero" id="top">
+  <div class="pin">
+    <header><h1>Что растить на&nbsp;продажу</h1><p>Чем выше столбик ящиков, тем больше денег даёт один метр земли за сезон 2027 года.</p></header>
+    <div class="stage" id="s-rank"></div>
+    <p class="foot">Середина расчёта, ₸ с м². Продано 70%</p>
+  </div>
+</section>
+<nav id="nav" class="scroll" aria-label="Разделы"><a href="#crops">Культуры</a><a href="#when">Когда</a><a href="#water">Полив</a><a href="#fert">Удобрения</a><a href="#buy">Купить</a><a href="#plans">Три плана</a><a href="#calc">Калькулятор</a><a href="#sell">Продажа</a></nav>
+<section class="band key"><div class="in" id="key"></div></section>
+<main>
+<section id="crops">
+  <div class="crops"><div class="view"><div class="name"><b id="vn"></b><div class="tag"><span>с м² за сезон</span><b id="vm"></b></div></div><div class="stage" id="s-crop"></div></div><div id="list"></div></div>
+  <div class="band"><div class="in">
+    <h2>Что на продажу не сажать</h2><div class="no" id="no"></div>
+    <h2 style="margin-top:64px">Как разложить грядки</h2>
+    <p class="lead">Дорогое ближе к дому и под плёнку, простое к дальнему забору. 9 м² оставлены для своего стола: морковь, лук, горох.</p>
+    <div class="beds" id="beds"></div>
+    <p class="small" style="margin-top:14px">Светлая рамка: грядка под дугами или укрывным. Редис растёт в мае там, где потом зелень. Через год сдвиньте культуры на четыре грядки: томат и перец после картофеля и томата не сажать.</p>
+  </div></div>
+</section>
+<section class="band" id="when" style="padding-top:0"><div class="in">
+  <h2>Когда сажать и когда продавать</h2>
+  <div class="cal" id="cal"></div>
+  <div class="legend"><span><i class="i1"></i>сеять на рассаду</span><span><i class="i2"></i>сажать в землю</span><span><i class="i3"></i>собирать и продавать</span></div>
+  <div class="months" id="months"></div>
+</div></section>
+<section class="band wet" id="water"><div class="in">
+  <h2>Когда и сколько поливать</h2>
+  <p class="lead">Картофелю подходит холодная вода из скважины утром. Грядкам только вечером и только из баков, нагретых за день.</p>
+  <div class="day" id="day"></div><div class="hours"><span>6:00</span><span>10:00</span><span>14:00</span><span>18:00</span><span>22:00</span></div>
+  <p style="margin-top:14px">Картофель 6:00–12:35, грядки 19:00–20:44, потом до 21:36 наполняются баки. Это самый жаркий день июля, в мае и августе времени уходит меньше. Начать можно и с 9:00: поле закончит около 15:35.</p>
+  <div class="heat" id="heat"></div>
+  <small>Литров на м² в день, в среднем за месяц, вместе с запасом 15% на вымывание соли.</small>
+  <div class="rules">
+    <div><h3>Проверить пальцем</h3><p>На глубине 10 см земля должна липнуть, но не мазаться. Сухо – поливать сегодня, мажется – пропустить день.</p></div>
+    <div><h3>Лист не мочить</h3><p>Ваша вода солёная. На листе она оставляет ожоги, поэтому только капля под корень, без разбрызгивателя.</p></div>
+    <div><h3>После дождя</h3><p>Прошло больше 8 мм – поле в этот день не поливать. Слабый дождь полив не отменяет.</p></div>
+  </div>
+</div></section>
+<section class="band" id="fert"><div class="in">
+  <h2>Чем кормить без навоза</h2>
+  <p class="lead">Четыре обычных удобрения закрывают весь сезон. Главное – порядок: фосфор и калий в землю весной, азот понемногу с водой.</p>
+  <div class="fert" id="ferts"></div>
+  <p class="warn" id="avoid"></p>
+</div></section>
+<section class="band" id="buy" style="padding-top:0"><div class="in">
+  <h2>Семена под этот план</h2>
+  <p class="lead">Кнопка копирует китайский запрос: вставьте его в поиск Pinduoduo. Семена без фитосанитарного документа на границе могут не пропустить, поэтому те же культуры ранних сортов проще взять в местном магазине до марта. <a id="post"></a></p>
+  <div class="tiles" id="seeds"></div>
+  <h2>Что ещё купить</h2>
+  <p class="lead">Главное из трёх планов, по порядку необходимости. Цена – ориентир с доставкой карго.</p>
+  <div class="tiles" id="goods"></div>
+</div></section>
+<section class="band plans" id="plans"><div class="in">
+  <h2>Три плана вложений</h2>
+  <p class="lead">Каждый следующий план – это предыдущий и ещё одна ступень. Нажмите план, чтобы увидеть, что добавляется.</p>
+  <div class="pick" id="pick" role="group" aria-label="План вложений"></div>
+  <div class="stairs"><div class="stage" id="s-plan"></div></div>
+  <div class="sum" id="sum" aria-live="polite"></div>
+  <div class="split" id="split"></div><div class="split-l" id="splitl"></div>
+  <div id="levels"></div>
+  <p class="small" style="margin-top:26px">Ваш труд в расходах не посчитан. Цены на стаканы, теплицу, доски, баки и лампы – наша оценка, остальное из списка покупок проекта. Насос входит в сумму плана «Необходимый», но если ваш наполняет ведро 10 литров за 30 секунд, вычтите его.</p>
+</div></section>
+<section class="band" id="calc"><div class="in">
+  <h2>Посчитать со своими ценами</h2>
+  <p class="lead">Поменяйте площадь и цену, за которую у вас действительно берут. Цифры сохраняются в этом браузере.</p>
+  <div class="calc"><div><table><thead><tr><th>Культура</th><th>м²</th><th>₸ за кг</th><th>Выручка</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="out"><span>Выручка за сезон</span><b class="num" id="total"></b><p id="kg"></p><label for="sold">Продадите из урожая: <b id="soldv"></b></label><input type="range" id="sold" min="30" max="95" step="5"><p id="area" class="small"></p><button id="reset">Вернуть расчёт</button></div></div>
+</div></section>
+<section class="band" id="sell" style="padding-top:0"><div class="in">
+  <h2>Где и как продавать</h2><div class="sell" id="selling"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="in">
+  <h2>Откуда цифры</h2>
+  <p>Урожай взят из симуляции сезона 2027 года: 400 вариантов погоды, вода 2,3 мСм/см. Это число – предположение, пока вы не измерили воду. Цена продажи – наша оценка ниже магазинной, магазинные цены нашли в источниках через поиск. Перед посадкой сверьте цены на своём рынке. Доход здесь – расчёт, а не обещание.</p>
+  <ol class="src" id="src"></ol>
+</div></section>
+</main>
+<div id="toast" role="status"></div>
+<!--LIBS-->
+<script src="market-data.js"></script>
+<script>
+{
+const D=window.MARKET,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),nf=n=>Math.round(n).toLocaleString("ru-RU").replace(/\s/g,"\u00a0"),k=n=>n>=1e6?(n/1e6).toFixed(1).replace(".",",")+"\u00a0млн":nf(n/1e3)+"\u00a0тыс.",rng=a=>a[1]>=1e6?[0,1].map(i=>(a[i]/1e6).toFixed(1).replace(".",",")).join("–")+"\u00a0млн":k(a[0]).replace("\u00a0тыс.","")+"–"+k(a[1]),r2=(n,s=100)=>nf(Math.round(n/s)*s);
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches,C=Object.fromEntries(D.crops.map(c=>[c.id,c])),link=i=>`<a href="${D.src[i][1]}" target="_blank" rel="noopener">${esc(D.src[i][0])}</a>`;
+const pic=i=>(window.PICS&&PICS[i])||`goods/${i}.webp`,copy=q=>`<button class="copy" data-q="${esc(q)}"><span lang="zh">${esc(q)}</span><em>Копировать</em></button>`;
+const best=D.crops[0],pot=C.potato,P=D.plans,HUE={dill:"#6cc04a",cherry:"#ff5a3c",tomato:"#e23020",cucumber:"#3f9a34",zucchini:"#9bcf4a",broccoli:"#2f8f49",pepper:"#ffb020",eggplant:"#8a4fb0",radish:"#f0386b",cabbage:"#bfe39a",garlic:"#e6d6e2",beet:"#b0246a",potato:"#d6ae72",own:"#ffffff"};
+
+$("key").innerHTML=[[`${nf(best.m2[2]/pot.m2[2])}\u00a0раз`,`больше денег приносит метр зелени, чем метр картофеля. Следом идут черри, томат и огурец.`],[k(P[1].parts.field)+"\u00a0₸",`даёт картофель со всего поля: метр дешёвый, но метров 828. Это основа дохода.`],[rng(P[0].once)+"\u00a0₸",`хватит, чтобы начать. По расчёту такие вложения возвращаются за первый сезон.`]].map(x=>`<div><b class="num">${x[0]}</b><p>${x[1]}</p></div>`).join("");
+
+$("list").innerHTML=D.crops.map(c=>`<article class="crop" id="c-${c.id}" data-id="${c.id}"><h3>${esc(c.name)}</h3><p class="why">${esc(c.why)}</p>
+<div class="money"><div><b class="num">${r2(c.m2[0])}–${r2(c.m2[1])}\u00a0₸</b><small>с м² за сезон</small></div><div><b class="num">${c.p[0]}–${nf(c.p[1])}\u00a0₸</b><small>за кг со двора</small></div><div><b class="num">${c.good} из 10</b><small>удачных сезонов</small></div></div>
+<dl><dt>Сажать</dt><dd>${esc(c.plant)}</dd><dt>Собирать</dt><dd>${esc(c.pick)}</dd><dt>Полив</dt><dd>${esc(c.water)}. В июле ${String(c.lit[2]||c.lit[1]).replace(".",",")} л на м² в день${c.lit[2]?"":" (в июне)"}</dd><dt>Соль</dt><dd>${esc(c.salt)}</dd><dt>Подкормка</dt><dd>${esc(c.feed)}</dd></dl>
+<b>Уход по порядку</b><ol class="do">${c.do.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><p class="risk"><b>Риск.</b> ${esc(c.risk)}</p>
+<p class="small" style="margin:14px 0 0">Цены в магазине: ${esc(c.ref)}. ${c.src.map(link).join(", ")}</p></article>`).join("");
+$("no").innerHTML=D.skip.map(x=>`<div><h3>${x[0]}</h3><p>${esc(x[1])}${x[2]?" "+link(x[2]):""}</p></div>`).join("");
+$("beds").innerHTML=Object.entries(D.layout).map(([n,L],i)=>`<div><p><b>${n}</b></p><div class="plot ${i?"m":""}">${L.map((x,j)=>`<div class="${(i?["eggplant","pepper"].includes(x):j<4)?"film":""}" style="--c:${HUE[x]}">${x==="own"?"Себе":C[x].short}<span>${i?4:5} м²</span></div>`).join("")}</div></div>`).join("");
+
+const A=Date.UTC(2027,2,1),Z=Date.UTC(2027,10,1),at=d=>(Date.UTC(2027,+d.slice(0,2)-1,+d.slice(3))-A)/(Z-A)*100,bar=(a,b,c)=>`<i class="${c}" style="left:${at(a)}%;width:${at(b)-at(a)}%"></i>`;
+$("cal").innerHTML=`<div class="row" style="border:0"><span></span><div class="mon">${["мар","апр","май","июн","июл","авг","сен","окт"].map(m=>`<span>${m}</span>`).join("")}</div></div>`+D.crops.map(c=>`<div class="row"><span>${c.short}</span><div class="track">${c.out?bar(c.sow[0],c.sow[1],"i1")+bar(c.out[0],c.out[1],"i2"):bar(c.sow[0],c.sow[1],"i2").replace('style="',c.id==="dill"?'style="opacity:.75;top:0;height:9px;':'style="')}${bar(c.win[0],c.win[1],"i3").replace('style="',c.id==="dill"?'style="top:12px;height:10px;':'style="')}</div></div>`).join("");
+$("months").innerHTML=[["Январь, февраль",["Измерить солёность и подачу воды","Купить семена и удобрения","Спросить соседей и кафе, что и почём возьмут"]],["Март",["1–12 марта перец и баклажан на рассаду","С 25 марта томат и черри"]],["Апрель",["5–14 апреля капуста и брокколи на рассаду","С 25 апреля чеснок в землю","Клубни достать на свет"]],["Май",["Удобрения под перекопку, лента, фильтры","Картофель 7–19 мая, редис, зелень, свёкла","Лишнюю рассаду продать до 25 мая"]],["Июнь",["Под дуги томат, перец, огурец","Первые деньги: редис и зелень","Окучить картофель, собирать жука"]],["Июль",["Огурец, капуста, брокколи, кабачок","С 15 июля черри и томат","С 21 июля молодой картофель"]],["Август",["Черри и томат каждый второй день","Чеснок убрать и высушить","14–25 августа копать картофель"]],["Сентябрь, октябрь",["Последний сбор до заморозка, он бывает 12 сентября","Ярмарки: картофель, свёкла, чеснок","Насос достать, трубы продуть"]]].map(m=>`<div><h3>${m[0]}</h3><ul>${m[1].map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join("");
+
+const hr=(a,b,c,t)=>`<div style="left:${(a-6)/16*100}%;width:${(b-a)/16*100}%;background:${c}">${t}</div>`;
+$("day").innerHTML=hr(6,12.6,"#c98f4e","Картофель, 4 зоны<br>6:00–12:35")+hr(12.6,19,"#ffc81e;color:#2a0718","Баки греются,<br>поле отдыхает")+hr(19,20.73,"#3f9a34","<span class=w>Грядки<br>до 20:44</span>")+hr(20.75,21.6,"#1b77c9","<span class=w>Баки</span>");
+$("heat").innerHTML=`<span></span>`+["май","июн","июл","авг","сен"].map(m=>`<span class="h">${m}</span>`).join("")+D.crops.map(c=>`<b>${c.short}</b>`+c.lit.map(x=>x?`<span style="background:rgb(255 255 255/${(.1+Math.pow(x/8,1.6)*.86).toFixed(2)});color:${x>4.6?"#0a3a68":"#fff"}">${String(x).replace(".",",")}</span>`:`<span style="opacity:.45">–</span>`).join("")).join("");
+$("ferts").innerHTML=D.fert.map(f=>`<article><div><h3>${f[1]}</h3><small>${f[0]}</small></div><div><small>Грядки</small><br>${f[2]}</div><div><small>Поле 828 м²</small><br>${f[3]}</div><p style="margin:0">${f[4]}</p></article>`).join("");
+$("avoid").textContent=D.avoid;$("post").outerHTML=link("post");
+const need=D.crops.filter(c=>c.seed.length).flatMap(c=>c.seed.map((s,i)=>({s,i,c})));
+$("seeds").innerHTML=need.map(({s,i,c})=>{const q=D.seeds[s],one=s==="s-tomato"?[q.q[c.id==="cherry"?1:0]]:q.q,name=c.id==="dill"?["Укроп и кинза","Салат"][i]:c.name,qty=c.id==="dill"?["по 50 г","5 г"][i]:c.qty.replace(/ \(.*/,"");return`<div class="tile"><img src="${pic(s)}" alt="" loading="lazy" width="240" height="150"><h4>${name}</h4><p><b>${qty}</b></p><p>${esc(s==="s-tomato"?(c.id==="cherry"?"圣女果 – черри, 自封顶 – низкий куст":"极早熟 – сверхранний, 矮生 – низкий"):q.look)}</p><div class="q">${one.map(copy).join("")}</div></div>`}).join("");
+const LV={};D.buy.forEach((b,i)=>LV[b.id]=["ec","ammophos","k2so4","ams","urea","tape20","tape30","pump24","filter34","filter1","regulator","cover","hoops"].includes(b.id)?0:["valve","esp8","pump"].includes(b.id)?1:2);
+$("goods").innerHTML=D.buy.map(b=>`<div class="tile"><img src="${pic(b.id)}" alt="" loading="lazy" width="240" height="150"><h4>${esc(b.name)}</h4><p><b>${esc(b.qty)}</b>${b.cost?`, ${nf(b.cost[0])}–${nf(b.cost[1])}\u00a0₸`:""}</p><p>${D.levels[LV[b.id]].name}</p><div class="q">${b.find?`<p>Взять на месте: ${esc(b.find)}</p>`:b.q?[].concat(b.q).slice(0,2).map(copy).join(""):"<p>Взять на месте</p>"}</div></div>`).join("");
+
+const TONE=["#ffc81e","#f7a9bd","#ffffff"],PART=[["beds","Грядки","#7cc65a"],["green","Теплица","#ff6a4a"],["field","Картофель","#e2bd84"],["seedl","Рассада","#ffc81e"]];
+$("pick").innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="false"><b>${p.name}</b>${rng(p.once)}\u00a0₸</button>`).join("");
+$("levels").innerHTML=D.levels.map((l,i)=>{const one=j=>l.groups.reduce((s,g)=>s+g.cost[j],0);return`<div class="lv" style="--c:${TONE[i]}"><header><h3>${i+1}. ${l.name}</h3><small>${l.lead}</small><span>${rng([one(0),one(1)])}\u00a0₸</span></header>${l.groups.map(g=>`<div class="g"><b>${g.name}</b><span>${esc(g.why)}</span><div class="c">${r2(g.cost[0],500)}–${r2(g.cost[1],500)}\u00a0₸${g.year?"<br><small>каждый год</small>":""}</div>${g.what.length>1?`<details><summary>Что входит: ${g.what.length} ${g.what.length<5?"позиции":"позиций"}</summary>${esc(g.what.join(", "))}</details>`:""}</div>`).join("")}</div>`}).join("");
+let api=null,plan=-1;
+const setPlan=i=>{plan=i;const p=P[i];document.querySelectorAll("#pick button").forEach((b,j)=>b.setAttribute("aria-pressed",j===i));document.querySelectorAll(".lv").forEach((l,j)=>l.classList.toggle("off",j>i));
+ $("sum").innerHTML=[[rng(p.once)+"\u00a0₸","вложить один раз. "+p.tone],[rng(p.year)+"\u00a0₸","расходы каждый год: семена, клубни, удобрения, свет"],[rng(p.income)+"\u00a0₸","выручка за сезон"],["≈\u00a0"+k(p.net)+"\u00a0₸",`остаётся за год, в плохой год ${k(p.worst)}\u00a0₸. Вложения вернутся ${p.back<=1?"за первый сезон":"за "+String(p.back).replace(".",",")+" сезона"}. Труд ${p.hours}`]].map(x=>`<div><b class="num">${x[0]}</b>${x[1]}</div>`).join("");
+ const t=PART.reduce((s,x)=>s+p.parts[x[0]],0);$("split").innerHTML=PART.map(x=>`<i style="width:${p.parts[x[0]]/t*100}%;background:${x[2]}"></i>`).join("");$("splitl").innerHTML="<span>Из чего выручка:</span>"+PART.filter(x=>p.parts[x[0]]).map(x=>`<span><i style="background:${x[2]}"></i>${x[1]} ${k(p.parts[x[0]])}\u00a0₸</span>`).join("");if(api)api.plan(i)};
+$("pick").onclick=e=>{const b=e.target.closest("button");if(b)setPlan(+b.dataset.i)};setPlan(0);
+
+const KEY="ferma-market",def=()=>({sold:D.sold*100,rows:Object.fromEntries(D.crops.map(c=>[c.id,[c.area,Math.round((c.p[0]+c.p[1])/20)*10]]))});let S=def();
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.rows){S.sold=+o.sold||70;for(const i in S.rows)if(Array.isArray(o.rows[i]))S.rows[i]=o.rows[i].map(x=>Math.max(0,+x||0))}}catch(e){}
+const num=()=>{let t=0,g=0,m=0;for(const c of D.crops){const[a,p]=S.rows[c.id],v=a*c.kg*S.sold/100;t+=v*p;g+=v;if(c.id!=="potato"&&c.id!=="radish")m+=a;$("v-"+c.id).textContent=nf(v*p)}$("total").textContent=nf(t)+"\u00a0₸";$("kg").textContent=nf(g)+" кг на продажу";$("soldv").textContent=S.sold+"%";$("area").textContent=`Грядок занято ${nf(m)} из 84 м², поля ${nf(S.rows.potato[0])} из 828 м².${m>84||S.rows.potato[0]>828?" Это больше, чем у вас есть.":""} Картофельное поле можно уменьшить и отдать часть под капусту или кабачок.`};
+const draw=()=>{$("rows").innerHTML=D.crops.map(c=>`<tr><td><label for="a-${c.id}">${c.short}</label></td><td><input type="number" inputmode="decimal" min="0" id="a-${c.id}" data-c="${c.id}" data-j="0" value="${S.rows[c.id][0]}"></td><td><input type="number" inputmode="numeric" min="0" step="10" id="p-${c.id}" data-c="${c.id}" data-j="1" value="${S.rows[c.id][1]}" aria-label="Цена, ${c.short}"></td><td id="v-${c.id}"></td></tr>`).join("");$("sold").value=S.sold;num()};
+const keep=()=>{num();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+$("rows").oninput=e=>{const t=e.target;S.rows[t.dataset.c][t.dataset.j]=Math.max(0,+t.value||0);keep()};$("sold").oninput=e=>{S.sold=+e.target.value;keep()};$("reset").onclick=()=>{S=def();draw();keep()};draw();
+
+$("selling").innerHTML=[["Соседи и чат посёлка","Самая короткая дорога: зелень, огурец, черри по заказу с утра. Пишите цену и время, когда забрать."],["Кафе, столовая, магазин","Берут стабильно, но дешевле на 20–30%. Предложите черри, зелень и молодой картофель пробной партией."],["Осенние ярмарки",`Картофель, свёкла, чеснок. В Караганде цены просят держать ниже рынка: ${link("fair")}. На ярмарке бывает и предельная цена: ${link("cap")}.`],["Рассада в мае",`${nf(D.seedling.m2)} ₸ с метра стеллажа: дороже любой грядки. ${D.seedling.ref[0].toUpperCase()+D.seedling.ref.slice(1)}. ${D.seedling.src.map(link).join(", ")}`],["Когда дороже","Огурец и кабачок в начале июля, томат в июле, картофель молодым в конце июля. Чеснок и свёклу можно придержать до зимы."],["Налог",`Для личного подсобного хозяйства в кодексе есть отдельная льгота в пределах 282 МРП: ${link("tax")}. В 2027 году это около ${nf(282*4693/1000)} тыс. ₸, ${link("mrp")}. Условия уточните в акимате: хозяйство должно стоять в похозяйственной книге.`]].map(x=>`<div><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("");
+$("src").innerHTML=Object.keys(D.src).map(i=>`<li>${link(i)}</li>`).join("");
+
+let tt;document.addEventListener("click",async e=>{const b=e.target.closest(".copy");if(!b)return;const q=b.dataset.q;let ok=false;try{await navigator.clipboard.writeText(q);ok=true}catch(_){const a=document.createElement("textarea");a.value=q;a.style.cssText="position:fixed;opacity:0";document.body.append(a);a.select();try{ok=document.execCommand("copy")}catch(_){}a.remove()}$("toast").textContent=ok?"Скопировано. Вставьте в поиск Pinduoduo":"Не вышло. Нажмите на текст и держите, чтобы скопировать";$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),2200)});
+
+// ---------- 3D ----------
+const links=[...document.querySelectorAll("nav a")],secs=links.map(a=>document.querySelector(a.hash)),arts=[...document.querySelectorAll(".crop")];let now="";
+const pickCrop=()=>{const v=document.querySelector(".view").getBoundingClientRect(),y=innerWidth>900?innerHeight*.45:v.bottom+(innerHeight-v.bottom)*.35;let a=arts[0];for(const x of arts)if(x.getBoundingClientRect().top<y)a=x;if(a.dataset.id!==now){now=a.dataset.id;$("vn").textContent=C[now].short;$("vm").textContent=r2(C[now].m2[2])+" ₸";if(api)api.crop(now)}};
+const nav=()=>{let i=-1;secs.forEach((s,j)=>{if(s.getBoundingClientRect().top<innerHeight*.4)i=j});links.forEach((a,j)=>{const on=i===j;if(on!==a.classList.contains("on")){a.classList.toggle("on",on);if(on){const n=$("nav");n.scrollTo({left:a.offsetLeft-n.clientWidth/2+a.offsetWidth/2,behavior:calm?"auto":"smooth"})}}})};
+pickCrop();nav();addEventListener("scroll",()=>{pickCrop();nav()},{passive:true});
+const start=()=>{
+ try{api=market3d(THREE,D,{calm})}catch(e){document.documentElement.classList.add("flat");return}
+ window.api3=api;const tags={};for(const c of D.crops){const e=document.createElement("div");e.className="tag";e.innerHTML=`${c.short}<b>${r2(c.m2[2])}</b>`;$("s-rank").append(e);tags[c.id]=e}api.tags(tags);
+ const st=[["rank",$("s-rank")],["crop",$("s-crop")],["plan",$("s-plan")]],hero=document.querySelector(".hero");let on=null,planned=false;
+ const choose=()=>{let b=null,m=0;for(const s of st){const r=s[1].getBoundingClientRect(),v=Math.min(r.bottom,innerHeight)-Math.max(r.top,0),q=v/Math.min(r.height,innerHeight);if(v>0&&q>m){m=q;b=s}}if(b&&b!==on){on=b;api.stage(b[0],b[1]);if(b[0]==="crop"){api.crop(now)}if(b[0]==="plan"&&!planned){planned=true;api.plan(plan)}}return b};
+ let live=true;const loop=t=>{requestAnimationFrame(loop);if(!live)return;const b=choose();if(!b)return;const r=hero.getBoundingClientRect();if(b[0]==="rank")api.pan(Math.min(1,Math.max(0,-r.top/Math.max(1,r.height-innerHeight))));api.frame(t)};
+ document.addEventListener("visibilitychange",()=>live=!document.hidden);new ResizeObserver(()=>api.size()).observe(document.body);addEventListener("resize",()=>api.size());
+ let x0=null;$("s-crop").addEventListener("pointerdown",e=>{x0=e.clientX});addEventListener("pointermove",e=>{if(x0!==null){api.drag(e.clientX-x0);x0=e.clientX}});for(const n of["pointerup","pointercancel"])addEventListener(n,()=>x0=null);
+ requestAnimationFrame(loop)};
+document.fonts&&document.fonts.ready?document.fonts.ready.then(start):start();
+}
+</script>
+</body>
+</html>
