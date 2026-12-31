@@ -1,6 +1,6 @@
-// 3D для страницы «Что растить на продажу»: столбики из ящиков, овощ крупно и лестница вложений.
+// 3D для страницы «Что растить на продажу»: столбики из ящиков, овощ крупно, лестница вложений, теплица и стеллаж.
 // Овощи и товары - те же модели, что в tools/goods.js. Один canvas переезжает между сценами страницы.
-// window.market3d(THREE, MARKET, {calm}) -> { stage(имя, элемент), crop(id), plan(n), frame(now) }
+// window.market3d(THREE, MARKET, {calm}) -> { stage(имя, элемент), crop(id), plan(n), house("mini"|"micro", шаг), frame(now) }
 window.market3d = function (THREE, D, opt) {
   "use strict";
   const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z), cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), TAU = Math.PI * 2;
@@ -128,8 +128,58 @@ window.market3d = function (THREE, D, opt) {
   const setPlan = n => { build3(); if (n === plan && planT < 5) return; plan = n; planT = calm ? 9 : 0; STEP.forEach((s, l) => { s.from = s.on; s.to = l <= n ? 1 : 0; }); idle = 0; };
   const move3 = () => { let run = false; STEP.forEach((s, l) => { const a = s.from === undefined ? s.on : s.from, b = s.to === undefined ? s.on : s.to, t = (planT - (b > a ? l * 0.12 : 0)) / 0.7; s.on = calm ? b : a + (b - a) * ease(t); if (t < 1) run = true; const h = s.y + 0.5; s.g.visible = s.on > 0.001; s.base.position.y = h / 2 - (1 - s.on) * (h + 0.1); s.list.forEach((o, i) => { const q = b > a ? (planT - 0.35 - l * 0.12 - i * 0.07) / 0.6 : 1; if (q < 1) run = true; o.position.y = o.y0 - (1 - s.on) * (h + 0.1) + (b > a && !calm ? (1 - bounce(q)) * 3.4 : 0); o.visible = b > a ? q > 0 : s.on > 0.3; }); }); return run; };
 
+  // ---------- Сцена 4: теплица по шагам, размеры в метрах из расчёта ----------
+  const S4 = world(), HT = [1.3, 2.7, 4.1, 5.5, 7.6]; let hs = null, ht = 0, hGoal = 0; const cube = new T.BoxGeometry(1, 1, 1);
+  S4.light(V(7, 14, 9), V(0, 0, 0), 13, 9);
+  const buildHouse = k => {
+    const h = D.two.houses[k], g = new T.Group(), P = [], X = h.l / 2, Z = h.w / 2, rise = h.top - h.h, ang = Math.atan2(rise, Z), sl = Math.hypot(Z, rise), at = [0, 0, 0, 0, 0];
+    // деталь: шаг сборки, центр, размеры, поворот
+    const add = (st, p, s, r) => P.push({ t: (st ? HT[st - 1] : 0) + at[st]++ * 0.022, p, s, r: r || [0, 0, 0] });
+    for (let i = 0; i <= h.bays; i++) { const x = -X + i * h.l / h.bays; for (const z of [-Z, Z]) add(0, [x, h.h / 2, z], [0.1, h.h, 0.1]); add(0, [x, h.top / 2, 0], [0.1, h.top, 0.1]); }
+    for (const z of [-Z, 0, Z]) add(1, [0, z ? h.h : h.top - 0.05, z], [h.l + 0.1, 0.15, 0.06]);
+    for (const z of [-Z, Z]) add(1, [0, 0.12, z], [h.l + 0.1, 0.18, 0.04]); for (const x of [-X, X]) { add(1, [x, 0.12, 0], [0.04, 0.18, h.w]); for (const z of [-0.45, 0.45]) add(1, [x, 1, z], [0.08, 2, 0.06]); add(1, [x, 2, 0], [0.06, 0.08, 1]); }
+    for (const z of [-Z, Z]) for (const s of [-1, 1]) for (const q of [X - 1.1, 0.95]) add(1, [s * q, h.h / 2, z], [2.5, 0.12, 0.03], [0, 0, s * (q > 1 ? 0.82 : -0.82)]);
+    for (let i = 0; i < h.pairs; i++) { const x = -X + i * h.l / (h.pairs - 1); for (const s of [-1, 1]) add(2, [x, h.h + rise / 2 + 0.05, s * Z / 2], [0.05, 0.1, sl + 0.2], [s * ang, 0, 0]); add(2, [x, h.h + rise * 0.45, 0], [0.03, 0.13, h.w * 0.55]); }
+    for (const s of [-1, 1]) for (const q of [0.33, 0.7]) add(2, [0, h.h + rise * (1 - q) + 0.12, s * Z * q], [h.l, 0.025, 0.1], [s * ang, 0, 0]);
+    const m = new T.InstancedMesh(cube, big.mt("#ddb57c", 0.75), P.length), c = new T.Color(); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; P.forEach((_, i) => { const q = 0.86 + rnd(0, 0.2); m.setColorAt(i, c.setRGB(q, q, q)); }); g.add(m);
+    const film = new T.MeshPhysicalMaterial({ color: "#e9f6ff", roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false }), F = new T.Group(), quad = (...v) => { const b = new T.BufferGeometry(); b.setAttribute("position", new T.Float32BufferAttribute([0, 1, 2, 0, 2, 3].slice(0, v.length === 3 ? 3 : 6).flatMap(i => v[i]), 3)); b.computeVertexNormals(); F.add(new T.Mesh(b, film)); }, e = 0.13;
+    for (const s of [-1, 1]) { const z = s * (Z + e / 2); quad([-X, 0.62, z], [X, 0.62, z], [X, h.h + e, z], [-X, h.h + e, z]); quad([-X, h.h + e, z], [X, h.h + e, z], [X, h.top + e, 0], [-X, h.top + e, 0]); const x = s * (X + 0.07); quad([x, 0, -Z], [x, 0, Z], [x, h.h, Z], [x, h.h, -Z]); quad([x, h.h, -Z], [x, h.h, Z], [x, h.top + e, 0]); const roll = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, h.l, 12).rotateZ(Math.PI / 2), big.mt("#f4fbff", 0.4)); roll.position.set(0, 0.62, z); F.add(roll); } g.add(F);
+    // Грядки, капельная лента, растения и бак
+    const B = new T.Group(), dirt = big.mt("#4b3020", 0.95), tape = big.mt("#17181a", 0.6), beds = k === "mini" ? [-1.9, 0, 1.9].flatMap(z => [-7.05, -2.35, 2.35, 7.05].map(x => [x, z, 4.2, 1.2])) : [-1.6, 0, 1.6].flatMap(z => [-2.15, 2.15].map(x => [x, z, 4, 1])), spots = [];
+    const K = k === "mini" ? ["dill", "dill", "dill", "dill", "tomato", "cucumber", "cucumber", "own", "cherry", "cherry", "cherry", "cherry"] : ["dill", "dill", "pepper", "own", "cherry", "cucumber"];
+    beds.forEach(([x, z, l, w], i) => { const b = new T.Mesh(new T.BoxGeometry(l, 0.2, w), dirt); b.position.set(x, 0.1, z); b.receiveShadow = true; B.add(b); for (const o of [-1, 0, 1]) { const q = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, l + 0.4, 6).rotateZ(Math.PI / 2), tape); q.position.set(x, 0.22, z + o * w * 0.32); B.add(q); } const tall = ["cherry", "tomato", "cucumber"].includes(K[i]), low = K[i] === "dill" || K[i] === "own", n = low ? 11 : 8; for (let a = 0; a < n; a++) for (const o of low ? [-1, 0, 1] : [-1, 1]) spots.push({ k: K[i], x: x - l / 2 + (a + 0.5) * l / n, z: z + o * w * (low ? 0.3 : 0.25), h: tall ? 1.45 : low ? 0.3 : 0.6 }); });
+    const leaf = new T.InstancedMesh(new T.IcosahedronGeometry(0.5, 1), new T.MeshStandardMaterial({ color: "#fff", roughness: 0.75, flatShading: true }), spots.length * 3), fruit = new T.InstancedMesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshStandardMaterial({ color: "#fff", roughness: 0.35 }), spots.length * 4), GR = { dill: "#58a83a", own: "#8fc256", pepper: "#3f8a35", cherry: "#3f8b38", tomato: "#468f3a", cucumber: "#2f7d33" }, FR = { cherry: "#f03a22", tomato: "#d92a1c", cucumber: "#7fb53a", pepper: "#f2b01e" }; let li = 0, fi = 0; O.rotation.set(0, 0, 0);
+    for (const s of spots) { const n = s.h > 1 ? 3 : 1; for (let i = 0; i < n; i++) { O.position.set(s.x + rnd(-0.04, 0.04), 0.2 + s.h * (i + 0.5) / n, s.z + rnd(-0.04, 0.04)); O.rotation.set(rnd(0, 3), rnd(0, 6), 0); O.scale.set(s.h > 1 ? 0.42 : 0.36, s.h / n * 1.15, 0.38); O.updateMatrix(); leaf.setMatrixAt(li, O.matrix); leaf.setColorAt(li++, c.set(GR[s.k]).multiplyScalar(rnd(0.85, 1.15)).convertSRGBToLinear()); } if (FR[s.k]) for (let i = 0; i < 4; i++) { const a = rnd(0, 6.28); O.position.set(s.x + Math.cos(a) * 0.2, 0.25 + s.h * rnd(0.15, 0.8), s.z + Math.sin(a) * 0.2); O.rotation.set(0, 0, 0); O.scale.set(1, s.k === "cucumber" ? 2.6 : 1, 1); O.updateMatrix(); fruit.setMatrixAt(fi, O.matrix); fruit.setColorAt(fi++, c.set(FR[s.k]).convertSRGBToLinear()); } }
+    leaf.count = li; fruit.count = fi; leaf.castShadow = true; leaf.frustumCulled = fruit.frustumCulled = false; B.add(leaf, fruit);
+    const tank = merge(window.goodsItems(big).ibc.make()); fit(tank, 1.25); const tg = solid(tank, new T.Group()), pipe = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(X + 1.5, 0.25, 1.2), V(X + 0.8, 0.08, 0.9), V(X + 0.3, 0.08, 0), V(X - 0.1, 0.24, 0)]), 30, 0.05, 8), big.mt("#2a6fd0", 0.5)); tg.position.set(X + 1.6, 0, 1.4); const head = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, h.w - 0.8, 8).rotateX(Math.PI / 2), tape); head.position.set(X - 0.12, 0.25, 0); B.add(tg, pipe, head); g.add(B);
+    const soil = new T.Mesh(new T.BoxGeometry(h.l + 5.4, 0.1, h.w + 3), big.mt("#8a6a48", 0.95)); soil.position.set(0.4, -0.05, 0); soil.receiveShadow = true; g.add(soil);
+    return { g, m, P, film, F, B, h };
+  };
+  const houses = {}, setHouse = (k, st) => { if (!hs || hs.k !== k) { if (hs) S4.remove(hs.g); hs = houses[k] || (houses[k] = Object.assign(buildHouse(k), { k })); S4.add(hs.g); ht = 0; } hGoal = HT[st]; if (calm || ht > hGoal) ht = hGoal; idle = 0; };
+  const moveHouse = dt => { if (!hs) return false; const was = ht; ht = calm ? hGoal : Math.min(hGoal, ht + dt); hs.P.forEach((q, i) => { const u = (ht - q.t) / 0.45, k = calm ? (u > 0 ? 1 : 0) : bounce(u); O.position.set(q.p[0], q.p[1] + (1 - k) * 3, q.p[2]); O.rotation.set(...q.r); O.scale.set(...(u > 0 ? q.s : [0.0001, 0.0001, 0.0001])); O.updateMatrix(); hs.m.setMatrixAt(i, O.matrix); }); hs.m.instanceMatrix.needsUpdate = true; const f = ease((ht - HT[2]) / 1.1), b = ease((ht - HT[3]) / 1.4); hs.F.visible = f > 0; hs.film.opacity = 0.3 * f; hs.F.position.y = (1 - f) * 1.4; hs.B.visible = b > 0; hs.B.scale.y = Math.max(0.001, b); return was !== ht; };
+
+  // ---------- Сцена 5: стеллаж с микрозеленью, лотки растут по кругу ----------
+  const S5 = world(); let rk = null, rt = 0; S5.light(V(4, 7, 6), V(0, 1, 0), 3.4, 3.4);
+  const buildRack = () => {
+    const g = big.kit(), white = big.mt("#ffffff", 0.3, 0, { emissive: "#fff1d0", emissiveIntensity: 1.5 }), black = big.mt("#22252a", 0.6), cup = big.mt("#e9e4dc", 0.5), soil = big.mt("#4a3426", 0.95), Y = [0.12, 0.52, 0.92, 1.32, 1.72], W = 1.7;
+    for (const x of [-W / 2, W / 2]) for (const z of [-0.36, 0.36]) g.put(big.rbox(0.045, 2.12, 0.045, 0.01), big.m.steel, [x, 1.06, z]);
+    for (const y of Y) g.put(big.rbox(W + 0.06, 0.035, 0.78, 0.01), big.m.light, [0, y, 0]);
+    Y.slice(1).forEach(y => { for (const z of [-0.17, 0.17]) g.put(big.rbox(W - 0.1, 0.025, 0.05, 0.008), white, [0, y + (y > 1.6 ? 0.36 : 0.365), z]); for (let i = 0; i < 4; i++) { g.put(big.rbox(0.38, 0.05, 0.68, 0.015), black, [(i - 1.5) * 0.415, y + 0.045, 0]); g.put(big.rbox(0.35, 0.02, 0.65, 0.008), soil, [(i - 1.5) * 0.415, y + 0.07, 0]); } });
+    for (let i = 0; i < 4; i++) g.put(big.rbox(0.38, 0.1, 0.68, 0.02), black, [(i - 1.5) * 0.415, 0.19, 0]);
+    // Стаканы с рассадой и готовые коробочки рядом
+    for (let i = 0; i < 9; i++) { const x = 1.22 + (i % 3) * 0.2, z = -0.2 + Math.floor(i / 3) * 0.22; g.put(big.cyl(0.07, 0.17, 18, 0.09), cup, [x, 0.085, z]); g.put(big.cyl(0.082, 0.01, 18), soil, [x, 0.165, z]); g.put(big.cyl(0.008, 0.2, 6), big.mt("#5fae3a", 0.6), [x, 0.26, z]); for (let k = 0; k < 5; k++) g.put(new T.SphereGeometry(0.075, 10, 6), big.mt("#4c9a34", 0.65), [x + Math.cos(k * 1.26 + i) * 0.07, 0.29 + (k % 2) * 0.07, z + Math.sin(k * 1.26 + i) * 0.07], [0, -k * 1.26 - i, 0.35], [1, 0.16, 0.5]); }
+    const all = new T.Group(); solid(merge(g), all); const box = new T.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.08, transparent: true, opacity: 0.35, depthWrite: false });
+    const stem = B => { const k = B.kit(), a = B.mt("#d6efb4", 0.6), l = B.mt("#5cb53c", 0.55); k.put(new T.CylinderGeometry(0.0045, 0.0045, 0.2, 4).translate(0, 0.1, 0), a); for (const s of [-1, 1]) k.put(new T.SphereGeometry(0.02, 6, 4), l, [s * 0.017, 0.2, 0], [0, 0, s * 0.35], [1, 0.3, 0.7]); return merge(k); };
+    const N = 130, seeds = []; for (let s = 0; s < 4; s++) for (let i = 0; i < 4; i++) for (let n = 0; n < N; n++) seeds.push({ s, i, x: (i - 1.5) * 0.415 + rnd(-0.165, 0.165), z: rnd(-0.31, 0.31), y: Y[s + 1] + 0.08, k: rnd(0.8, 1.1), a: rnd(0, 6), b: rnd(-0.12, 0.12) });
+    for (let b = 0; b < 4; b++) { const m = new T.Mesh(big.rbox(0.26, 0.15, 0.2, 0.02), box); m.position.set(-1.35 + (b % 2) * 0.02, 0.08 + Math.floor(b / 2) * 0.16, 0.05 + (b % 2) * 0.24); all.add(m); for (let n = 0; n < 40; n++) seeds.push({ s: -1, x: m.position.x + rnd(-0.1, 0.1), z: m.position.z + rnd(-0.07, 0.07), y: m.position.y - 0.06, k: 0.5, a: rnd(0, 6), b: rnd(-0.7, 0.7) }); }
+    const ms = stem(big).map(p => { const m = new T.InstancedMesh(p.geo, p.mat, seeds.length); m.frustumCulled = false; m.castShadow = true; all.add(m); return m; }), tint = new T.Color(), COL = ["#ffffff", "#f3b7dd", "#ffffff", "#d8ff9a"]; ms.forEach(m => seeds.forEach((q, i) => m.setColorAt(i, tint.set(q.s < 0 ? "#ffffff" : COL[q.s]))));
+    S5.add(all); rk = { all, ms, seeds };
+  };
+  const moveRack = dt => { rt += calm ? 0 : dt; const q = new T.Quaternion(); rk.seeds.forEach((s, i) => { const f = s.s < 0 ? 1 : calm ? 0.35 + 0.65 * ((s.i + s.s) % 4) / 3 : cl(((rt / 9 + (s.i * 0.25 + s.s * 0.13) + 0.3) % 1) * 1.25); O.position.set(s.x, s.y, s.z); O.rotation.set(s.b, s.a, s.b); O.scale.set(s.k * (0.5 + f / 2), Math.max(0.02, s.k * f), s.k * (0.5 + f / 2)); O.updateMatrix(); for (const m of rk.ms) m.setMatrixAt(i, O.matrix); }); for (const m of rk.ms) m.instanceMatrix.needsUpdate = true; };
+
   // ---------- Камеры ----------
-  const cam = new T.PerspectiveCamera(20, 1, 0.5, 120), P = V(); let w = 1, h = 1, el = null, name = "", t1 = 0, last = 0, idle = 0, pan = 0, tags = null, seen = 0;
+  const SC = { rank: S1, crop: S2, plan: S3, house: S4, rack: S5 };
+  const cam = new T.PerspectiveCamera(20, 1, 0.5, 120), P = V(); let drag2 = 0, w = 1, h = 1, el = null, name = "", t1 = 0, last = 0, idle = 0, pan = 0, tags = null, seen = 0;
   const look = (tx, ty, tz, yaw, pitch, dist) => { cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(tx, ty, tz); };
   const fitCam = (needW, needH) => { const f = Math.tan(cam.fov * Math.PI / 360); return Math.max(needH / 2 / f, needW / 2 / f / cam.aspect); };
   const view = () => {
@@ -139,6 +189,8 @@ window.market3d = function (THREE, D, opt) {
       const up = Math.min(hh * 0.5 - 0.55, 9); cam.setViewOffset(w, h, 0, -h * cl(up / hh, 0, 0.44), w, h); // пол у нижнего края
     } else if (name === "crop") { cam.fov = 24; look(0, 0.98, 0, 0.35, 0.34, fitCam(4.3, 3.5)); }
     else if (name === "plan") { cam.fov = 22; const k = zoom; look(0, 0.75 + k * 0.42, -k * 0.85, 0.16 + Math.sin(seen * 0.25) * (calm ? 0 : 0.05), 0.34 + k * 0.03, fitCam(W3 + 0.7 + k * 0.35, 3.2 + k * 1.3) + k * 0.8); }
+    else if (name === "house" && hs) { cam.fov = 24; const h = hs.h, a = 0.62 + drag2 + Math.sin(seen * 0.2) * (calm ? 0 : 0.06), c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); look(1, h.top * 0.2, 0, a, 0.42, fitCam(c * (h.l + 4.6) + s * (h.w + 1), 3.6 + s * (h.l + 3) * 0.5 + c * h.w * 0.45) + s * h.l * 0.22); }
+    else if (name === "rack") { cam.fov = 22; look(0.12, 1.0, 0, 0.42 + drag2 + Math.sin(seen * 0.3) * (calm ? 0 : 0.08), 0.16, fitCam(3.6, 2.7)); }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   };
   const label = () => { if (!tags) return; cols.forEach(c => { const e = tags[c.c.id]; if (!e) return; P.set(c.x, c.top + (c.c.id === "dill" ? 0.78 : 0.4), 0).project(cam); const on = calm || t1 > c.wait + 0.25; e.style.transform = `translate(${((P.x + 1) / 2 * w).toFixed(1)}px,${((1 - P.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%) scale(${on ? 1 : 0.4})`; e.style.opacity = on && Math.abs(P.x) < 1.05 ? 1 : 0; }); };
@@ -147,17 +199,19 @@ window.market3d = function (THREE, D, opt) {
     canvas, cols,
     tags(x) { tags = x; },
     stage(n, e) {
-      if (el === e) return; if (el && canvas.width > 1) { let c = el.querySelector("canvas.still"); if (!c) { c = document.createElement("canvas"); c.className = "still"; el.prepend(c); } c.width = canvas.width; c.height = canvas.height; R.render(name === "rank" ? S1 : name === "crop" ? S2 : S3, cam); c.getContext("2d").drawImage(canvas, 0, 0); }
-      const old = e.querySelector("canvas.still"); if (old) old.remove(); el = e; name = n; e.prepend(canvas); if (n === "plan") { build3(); } api.size(); idle = 0;
+      if (el === e) return; if (el && canvas.width > 1) { let c = el.querySelector("canvas.still"); if (!c) { c = document.createElement("canvas"); c.className = "still"; el.prepend(c); } c.width = canvas.width; c.height = canvas.height; R.render(SC[name], cam); c.getContext("2d").drawImage(canvas, 0, 0); }
+      const old = e.querySelector("canvas.still"); if (old) old.remove(); el = e; name = n; e.prepend(canvas); if (n === "plan") build3(); if (n === "rack" && !rk) buildRack(); api.size(); idle = 0;
     },
     size() { if (!el) return; w = Math.max(1, el.clientWidth); h = Math.max(1, el.clientHeight); R.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 7e5 ? 1.6 : 2)); R.setSize(w, h, false); idle = 0; },
-    crop: show, plan: setPlan, pan(x) { if (Math.abs(x - pan) > 0.0005) { pan = x; idle = 0; } }, drag(dx) { drag += dx * 0.01; idle = 0; },
+    crop: show, plan: setPlan, pan(x) { if (Math.abs(x - pan) > 0.0005) { pan = x; idle = 0; } }, drag(dx) { drag += dx * 0.01; drag2 -= dx * 0.006; idle = 0; }, house: setHouse,
     frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; seen += dt; let run = false;
       if (name === "rank") { t1 += dt; run = S1.place(calm ? 99 : t1); for (const c of cols) if (calm || t1 > c.wait) { if (calm && !c.done) { c.done = 1; c.pile.settle(); } else run = c.pile.step(dt) || run; } else run = true; if (t1 < 4) run = true; }
       else if (name === "crop" && cur) { curT += dt; if (cur.pile && curT > 0.3) for (let i = 0; i < Math.round(dt * 90); i++) cur.pile.step(1 / 90); const k = calm ? 1 : bounce(curT / 0.75), sq = calm ? 0 : Math.max(0, 0.16 * Math.sin(cl((curT - 0.27) / 0.3) * Math.PI)); turn.position.y = 0.3 + (1 - k) * 3; turn.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6); spin += (calm ? 0 : dt * 0.4) + drag; drag *= 0.86; turn.rotation.y = spin; run = !calm || curT < 1; }
       else if (name === "plan") { planT += dt; zoom = calm ? plan : zoom + (plan - zoom) * (1 - Math.exp(-dt * 4)); run = move3() || !calm; }
-      if (run) idle = 0; if (idle++ > 3) return; view(); R.render(name === "rank" ? S1 : name === "crop" ? S2 : S3, cam); if (name === "rank") label();
+      else if (name === "house") run = moveHouse(dt) || !calm;
+      else if (name === "rack") { moveRack(dt); run = !calm; }
+      if (run) idle = 0; if (idle++ > 3) return; view(); R.render(SC[name], cam); if (name === "rank") label();
     },
     info: () => R.info.render,
   };

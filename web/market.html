@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Огород на продажу</title>
-<meta name="claude:search" content="План огорода на продажу на 2027 год: какие овощи выгоднее на метр, когда сажать, поливать и собирать, уход по шагам, минеральные удобрения, семена с китайскими запросами. Три плана вложений по уровню необходимости и калькулятор дохода. Столбики из ящиков с овощами, крупные овощи и лестница покупок нарисованы в 3D. Бизнес-план фермы, рентабельность грядок.">
+<meta name="claude:search" content="План огорода на продажу на 2027 год: какие овощи выгоднее на метр, когда сажать, поливать и собирать, уход по шагам, минеральные удобрения, семена с китайскими запросами. Три плана вложений по уровню необходимости и калькулятор дохода. Отдельно две малые фермы без картофеля, теплица из доски и плёнки, стеллаж с микрозеленью. Сборка теплицы, овощи и покупки в 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!--FONTS-->
 <style>
@@ -140,9 +140,38 @@ input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
 .out button{background:var(--beet);color:#fff}
 .sell{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 44px;margin-top:20px}
 .src{columns:2;column-gap:48px;font-size:14px;padding-left:1.2em}.src li{break-inside:avoid;margin-bottom:6px}
-#toast{position:fixed;z-index:20;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--tag);color:#2a0718;font-weight:600;border-radius:10px;padding:12px 18px;transition:transform .25s;max-width:92vw}
-#toast.on{transform:translate(-50%,0)}
-.flat .hero{height:auto}.flat .stage,.flat .crops>.view,.flat .stairs{display:none}.flat .pin{position:static;height:auto;min-height:0;padding:80px 0 60px}.flat .pin header{position:static;padding:0 max(5vw,16px)}.flat .foot{display:none}.flat .crops{display:block}
+#toast{position:fixed;z-index:20;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--tag);color:#2a0718;font-weight:600;border-radius:10px;padding:12px 18px;transition:transform .25s,visibility .25s;max-width:92vw;visibility:hidden}
+#toast.on{visibility:visible;transform:translate(-50%,0)}
+.flat .hero{height:auto}.flat .stage,.flat .crops>.view,.flat .stairs,.flat .view2{display:none}.flat .pin{position:static;height:auto;min-height:0;padding:80px 0 60px}.flat .pin header{position:static;padding:0 max(5vw,16px)}.flat .foot{display:none}.flat .crops{display:block}
+
+/* Две фермы */
+#two{padding-bottom:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:22px 0 34px;border-bottom:3px solid var(--beet)}
+:root[data-theme=dark] .tabs{border-color:var(--tag)}
+.tabs button{flex:none;border-radius:10px 10px 0 0;background:var(--soft);font:700 26px/1 "Yanone Kaffeesatz",Onest,sans-serif;padding:14px 20px 10px}
+.tabs button[aria-selected=true]{background:var(--beet);color:#fff}
+.tabs button:focus-visible{outline-offset:-4px}
+[role=tabpanel]{padding-bottom:20px}[role=tabpanel] h3{font-size:34px;margin:44px 0 8px}[role=tabpanel]>h3:first-child{margin-top:0}
+.view2{position:relative;background:var(--beet);border-radius:18px;height:min(60svh,560px);min-height:300px;overflow:hidden;margin:18px 0 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.seg button{background:var(--soft)}.seg button[aria-pressed=true]{background:var(--tag);color:#2a0718}
+.tb{width:100%;border-collapse:collapse;margin:10px 0 6px}
+.tb td,.tb th{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;font-weight:400}
+.tb th{font-size:14px;color:var(--dim)}.tb td:last-child,.tb th:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.tb tr.tot td{font-weight:700;border-bottom:0}
+.tb .q{white-space:nowrap}.tb small{display:block}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.trio>div{background:var(--soft);border-radius:16px;padding:20px}.trio h4{font:700 32px/1 "Yanone Kaffeesatz",Onest,sans-serif;margin:0 0 6px}
+.trio .num{font-size:44px;color:var(--hot);display:block;white-space:nowrap;margin-top:12px}
+.trio dl{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:12px 0}.trio dd{text-align:right;font-weight:600;white-space:nowrap}
+.trio summary,.more summary{cursor:pointer;min-height:44px;padding-top:10px;font-weight:600}.trio li{margin-bottom:4px;font-size:15px}.trio ul{padding-left:1.1em;margin:0 0 8px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 52px;align-items:start}
+.slide{background:var(--soft);border-radius:16px;padding:20px 22px;margin:18px 0}.slide .num{font-size:52px;color:var(--hot);display:block;white-space:nowrap}
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.chain>div{background:var(--soft);border-radius:14px;padding:16px}.chain .num{font-size:38px;display:block;white-space:nowrap}.chain>div:last-child{background:var(--tag);color:#2a0718}
+.bar{display:flex;height:44px;border-radius:8px;overflow:hidden;margin:14px 0 8px}.bar i{height:100%}
+@media(max-width:900px){.trio,.duo{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.tabs{flex-wrap:wrap}.tabs button{font-size:22px;padding:12px 12px 9px;flex:1 1 auto;border-radius:8px}.tb.by tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line);padding:8px 0}.tb.by td{border:0;padding:0}.tb.by td:first-child{grid-column:1/-1}.tb.by .tot td:nth-child(2){display:none}.tb.by .tot{grid-template-columns:auto}.tb.by .tot td:last-child{text-align:left}.tb td,.tb th{padding-right:8px;font-size:15px}.view2{margin-inline:calc(-1*max(5vw,16px));border-radius:0;height:46svh}.tb .hide{display:none}}
 
 @media(max-width:900px){
  .key .in,.no,.months,.rules,.sell,.sum{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -173,9 +202,18 @@ input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
     <p class="foot">Середина расчёта, ₸ с м². Продано 70%</p>
   </div>
 </section>
-<nav id="nav" class="scroll" aria-label="Разделы"><a href="#crops">Культуры</a><a href="#when">Когда</a><a href="#water">Полив</a><a href="#fert">Удобрения</a><a href="#buy">Купить</a><a href="#plans">Три плана</a><a href="#calc">Калькулятор</a><a href="#sell">Продажа</a></nav>
+<nav id="nav" class="scroll" aria-label="Разделы"><a href="#two">Две фермы</a><a href="#crops">Культуры</a><a href="#when">Когда</a><a href="#water">Полив</a><a href="#fert">Удобрения</a><a href="#buy">Купить</a><a href="#plans">Три плана</a><a href="#calc">Калькулятор</a><a href="#sell">Продажа</a></nav>
 <section class="band key"><div class="in" id="key"></div></section>
 <main>
+<section class="band" id="two"><div class="in">
+  <h2>Только мини и микро ферма</h2>
+  <p class="lead">Картофель остаётся на своём поле и здесь не считается. Всё ниже про 182 м² и 52 м²: внутри них 84 м² грядок, остальное проходы.</p>
+  <div class="tabs" role="tablist" aria-label="Мини и микро ферма"><button role="tab" id="t-open" aria-controls="p-open" aria-selected="true">Без картофеля</button><button role="tab" id="t-house" aria-controls="p-house" aria-selected="false" tabindex="-1">Теплица</button><button role="tab" id="t-rack" aria-controls="p-rack" aria-selected="false" tabindex="-1">Микрозелень и стаканы</button><button role="tab" id="t-why" aria-controls="p-why" aria-selected="false" tabindex="-1">Откуда цены</button></div>
+  <div role="tabpanel" id="p-open" aria-labelledby="t-open"></div>
+  <div role="tabpanel" id="p-house" aria-labelledby="t-house" hidden></div>
+  <div role="tabpanel" id="p-rack" aria-labelledby="t-rack" hidden></div>
+  <div role="tabpanel" id="p-why" aria-labelledby="t-why" hidden></div>
+</div></section>
 <section id="crops">
   <div class="crops"><div class="view"><div class="name"><b id="vn"></b><div class="tag"><span>с м² за сезон</span><b id="vm"></b></div></div><div class="stage" id="s-crop"></div></div><div id="list"></div></div>
   <div class="band"><div class="in">
@@ -257,7 +295,7 @@ const best=D.crops[0],pot=C.potato,P=D.plans,HUE={dill:"#6cc04a",cherry:"#ff5a3c
 $("key").innerHTML=[[`${nf(best.m2[2]/pot.m2[2])}\u00a0раз`,`больше денег приносит метр зелени, чем метр картофеля. Следом идут черри, томат и огурец.`],[k(P[1].parts.field)+"\u00a0₸",`даёт картофель со всего поля: метр дешёвый, но метров 828. Это основа дохода.`],[rng(P[0].once)+"\u00a0₸",`хватит, чтобы начать. По расчёту такие вложения возвращаются за первый сезон.`]].map(x=>`<div><b class="num">${x[0]}</b><p>${x[1]}</p></div>`).join("");
 
 $("list").innerHTML=D.crops.map(c=>`<article class="crop" id="c-${c.id}" data-id="${c.id}"><h3>${esc(c.name)}</h3><p class="why">${esc(c.why)}</p>
-<div class="money"><div><b class="num">${r2(c.m2[0])}–${r2(c.m2[1])}\u00a0₸</b><small>с м² за сезон</small></div><div><b class="num">${c.p[0]}–${nf(c.p[1])}\u00a0₸</b><small>за кг со двора</small></div><div><b class="num">${c.good} из 10</b><small>удачных сезонов</small></div></div>
+<div class="money"><div><b class="num">${r2(c.m2[0])}–${r2(c.m2[1])}\u00a0₸</b><small>с м² за сезон</small></div><div><b class="num">${nf(c.p[0])}–${nf(c.p[1])}\u00a0₸</b><small>за кг со двора</small></div><div><b class="num">${c.good} из 10</b><small>удачных сезонов</small></div></div>
 <dl><dt>Сажать</dt><dd>${esc(c.plant)}</dd><dt>Собирать</dt><dd>${esc(c.pick)}</dd><dt>Полив</dt><dd>${esc(c.water)}. В июле ${String(c.lit[2]||c.lit[1]).replace(".",",")} л на м² в день${c.lit[2]?"":" (в июне)"}</dd><dt>Соль</dt><dd>${esc(c.salt)}</dd><dt>Подкормка</dt><dd>${esc(c.feed)}</dd></dl>
 <b>Уход по порядку</b><ol class="do">${c.do.map(x=>`<li>${esc(x)}</li>`).join("")}</ol><p class="risk"><b>Риск.</b> ${esc(c.risk)}</p>
 <p class="small" style="margin:14px 0 0">Цены в магазине: ${esc(c.ref)}. ${c.src.map(link).join(", ")}</p></article>`).join("");
@@ -287,6 +325,62 @@ const setPlan=i=>{plan=i;const p=P[i];document.querySelectorAll("#pick button").
  const t=PART.reduce((s,x)=>s+p.parts[x[0]],0);$("split").innerHTML=PART.map(x=>`<i style="width:${p.parts[x[0]]/t*100}%;background:${x[2]}"></i>`).join("");$("splitl").innerHTML="<span>Из чего выручка:</span>"+PART.filter(x=>p.parts[x[0]]).map(x=>`<span><i style="background:${x[2]}"></i>${x[1]} ${k(p.parts[x[0]])}\u00a0₸</span>`).join("");if(api)api.plan(i)};
 $("pick").onclick=e=>{const b=e.target.closest("button");if(b)setPlan(+b.dataset.i)};setPlan(0);
 
+// ---------- Мини и микро ферма ----------
+const W2=D.two,FN={mini:"Мини ферма",micro:"Микро ферма"},mid=a=>(a[0]+a[1])/2,add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sumc=L=>L.reduce((s,x)=>add(s,x.cost),[0,0]),tg=a=>`${nf(a[0])}–${nf(a[1])}\u00a0₸`,srcs=x=>x.src?`<small>${x.src.map(link).join(", ")}</small>`:"",dm=s=>new Date(s+"T00:00Z").toLocaleDateString("ru-RU",{day:"numeric",month:"long",timeZone:"UTC"});
+const tbl=(L,last)=>`<table class="tb by"><tbody>${L.map(x=>`<tr><td>${esc(x.name)}${srcs(x)}</td><td class="q">${x.qty||""}</td><td>${tg(x.cost)}</td></tr>`).join("")}${last||""}</tbody></table>`;
+const plot=(o,k)=>{const L=Object.entries(o[k]).flatMap(([,r])=>r.id==="radish"?[]:Array(r.n).fill(r.id)).concat("own");return`<div><p><b>${FN[k]}, ${k==="mini"?"12 грядок по 5 м²":"6 половин по 4 м²"}</b></p><div class="plot ${k==="micro"?"m":""}">${L.map(x=>`<div style="--c:${HUE[x]}">${x==="own"?"Себе":C[x].short}<span>${k==="mini"?5:4} м²</span></div>`).join("")}</div></div>`};
+const crop2=(o,s)=>["mini","micro"].map(k=>`<div><h3>${FN[k]}</h3><table class="tb"><thead><tr><th>Культура</th><th>м²</th><th class="hide">продать, кг</th><th>выручка</th></tr></thead><tbody>${o[k].map(r=>`<tr><td>${C[r.id].short}</td><td>${r.area}</td><td class="hide">${r.kg}</td><td>${r2(r.sum[2],500)}\u00a0₸</td></tr>`).join("")}<tr class="tot"><td>Всего</td><td></td><td class="hide"></td><td>${r2(o[k].reduce((q,r)=>q+r.sum[2],0),1000)}\u00a0₸</td></tr></tbody></table></div>`).join("");
+const card=p=>`<div><h4>${p.name}</h4>${p.tone}<b class="num">≈\u00a0${k(p.net)}\u00a0₸</b><small>остаётся за год, без вашего труда</small><dl><dt>Вложить один раз</dt><dd>${rng(p.once)}</dd><dt>Расходы в год</dt><dd>${rng(p.year)}</dd><dt>Выручка</dt><dd>${rng(p.income)}</dd><dt>При низких ценах</dt><dd>${k(p.worst)}</dd><dt>Окупится</dt><dd>${p.back<=1?"за сезон":"за "+String(p.back).replace(".",",")+" сезона"}</dd></dl><details><summary>Что купить</summary><ul>${p.buy.map(x=>`<li>${x.name}: ${tg(x.cost)}</li>`).join("")}</ul><b>Каждый год</b><ul>${p.yearly.map(x=>`<li>${x.name}: ${tg(x.cost)}</li>`).join("")}</ul></details></div>`;
+const wk=(id,n)=>Math.round(["mini","micro"].reduce((s,f)=>s+W2.open[f].filter(r=>r.id===id).reduce((q,r)=>q+r.kg,0),0)/n);
+$("p-open").innerHTML=`<h3>Выручка около ${k(W2.open_sum[2])}\u00a0₸ за сезон</h3><p>При низких ценах ${k(W2.open_sum[0])}, при высоких ${k(W2.open_sum[1])}\u00a0₸. Больше всего дают зелень и черри, поэтому им отдано 51 м² из 84.</p><div class="beds">${plot(W2.open,"mini")}${plot(W2.open,"micro")}</div><div class="duo">${crop2(W2.open)}</div>
+<h3>Три плана для двух ферм</h3><div class="trio">${W2.plans.map(card).join("")}</div><p class="small" style="margin-top:12px">Щит с клапанами для 84 м² не нужен: хватит насоса 24 В и таймера. Новый глубинный насос тоже не нужен, если ваш наполняет баки.</p>
+<h3>Когда что делать</h3><table class="tb"><tbody>${[["25 марта – 5 апреля","Черри и томат на рассаду"],["С 5 мая","Редис и зелень в землю, зелень подсевать каждые 2–3 недели до 20 июля"],["25 мая – 8 июня","Под плёнку черри и огурец, томат рядом, следом кабачок"],["С 12 июня","Продавать зелень"],["С 3 июля","Огурец, через неделю кабачок"],["С 15 июля","Черри и томат, до 10 сентября"]].map(x=>`<tr><td class="q">${x[0]}</td><td style="text-align:left;white-space:normal">${x[1]}</td></tr>`).join("")}</tbody></table>
+<p>Полив вечером с 19:00 из нагретых баков, в июле 600–650 литров в день на обе фермы.</p><p class="warn"><b>Главный риск – сбыт.</b> Продавать придётся около ${wk("dill",13)} кг зелени и ${wk("cherry",8)} кг черри в неделю. Спросите соседей, кафе и магазины до посадки. Если столько не берут, сократите зелень до 14 м².</p>`;
+
+const gainOf=(f,x)=>{const s=(o)=>o[f].reduce((q,r)=>q+mid(r.sum),0),h=W2.houses[f],fy=h.film*(2200+3400)/2/3,once=mid(h.once);return{add:s(W2.house)*(1+x/100)-s(W2.open),fy,once}};
+const STEP5=[["Столбы","Ямы 70 см, низ столба промазать битумом, засыпать щебнем и утрамбовать. Ряд ровнять по натянутому шнуру."],["Обвязка","Доска 50 × 150 поверху и по коньку, доски понизу, стойки дверей. Укосины ставить сразу: они держат ветер."],["Стропила","Пара каждые 1,2 м, скрепить затяжкой и уголками. Поверх четыре доски обрешётки. Острые края зачистить, чтобы не рвали плёнку."],["Плёнка","Два полотна 6 м вдоль, нахлёст на коньке. Натягивать в тёплый день без ветра и прижать рейкой. Бока не прибивать: они поднимаются на трубе."],["Грядки и вода","Грядки и капельная лента остаются прежними. Синий шланг идёт от бака через насос и фильтр."]];
+let hk="mini",hst=4;
+$("p-house").innerHTML=`<h3>Из доски и плёнки, над теми же грядками</h3><p>Теплица накрывает все грядки на участке. Переделывать грядки и полив не нужно. Нажимайте шаги, чтобы увидеть сборку.</p>
+<div class="seg" id="h-size" role="group" aria-label="Какая теплица"><button data-k="mini">Мини: ${W2.houses.mini.w.toFixed(1).replace(".",",")} × ${String(W2.houses.mini.l).replace(".",",")} м</button><button data-k="micro">Микро: ${W2.houses.micro.w.toFixed(1).replace(".",",")} × ${String(W2.houses.micro.l).replace(".",",")} м</button></div>
+<div class="view2"><div class="stage" id="s-house"></div></div><div class="seg" id="h-step" role="group" aria-label="Шаг сборки">${STEP5.map((s,i)=>`<button data-i="${i}">${s[0]}</button>`).join("")}</div><p id="h-text" aria-live="polite" style="min-height:3.1em"></p><div id="h-list"></div>
+<h3>Когда в теплице не мёрзнет</h3><table class="tb"><thead><tr><th>9 сезонов из 10</th><th>сажать с</th><th>стоит до</th></tr></thead><tbody>${[["open","Без укрытия"],["film","В теплице"],["cover","В теплице и под укрывным"]].map(x=>`<tr><td>${x[1]}</td><td>${dm(W2.frost[x[0]][0])}</td><td>${dm(W2.frost[x[0]][1])}</td></tr>`).join("")}</tbody></table><p class="small">По той же симуляции погоды 2027 года. Плёнка ночью держит на 3 °C теплее, укрывное ещё на 2 °C: это допущение.</p>
+<h3>Стоит ли строить</h3><p id="h-worth"></p><div class="slide"><label for="early">Весь урожай из теплицы продам в среднем дороже на <b id="earlyv"></b></label><input type="range" id="early" min="0" max="80" step="10" value="0"><div class="duo" id="h-gain"></div></div>
+<p>В расчёте теплица даёт на 30% больше томата, черри, огурца и перца и на 20% больше зелени. Это наша оценка, в опытах разброс большой: ${link("tunnel")}. Цена зависит от месяца: огурец 7 октября стоил 536 ₸ (${link("oct")}), 9 декабря уже 863 ₸ (${link("dec")}).</p>
+<p class="warn"><b>На зиму плёнку снять.</b> Каркас не рассчитан на снег, крыша может сложиться. Стройте не вплотную к дому: вода с крыши не должна идти под фундамент. До забора остаётся ${Math.round(W2.houses.mini.gap*100)} см у мини и ${Math.round(W2.houses.micro.gap*100)} см у микро фермы, поэтому перед покупкой доски разметьте углы колышками.</p>`;
+const houseUI=()=>{document.querySelectorAll("#h-size button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===hk));document.querySelectorAll("#h-step button").forEach((b,i)=>b.setAttribute("aria-pressed",i===hst));$("h-text").textContent=STEP5[hst][1];if(api)api.house(hk,hst)};
+const houseList=()=>{const h=W2.houses[hk];$("h-list").innerHTML=`<h3>${FN[hk]}: что купить на теплицу</h3><p>${h.area} м², высота стены ${String(h.h).replace(".",",")} м, конёк ${String(h.top).replace(".",",")} м.</p>${tbl(h.items,`<tr class="tot"><td>Вся теплица</td><td></td><td>${tg(h.once)}</td></tr>`)}
+<div class="duo"><div><b>Доски заказать на базе, длина 6 м</b><table class="tb"><tbody>${h.boards.map(b=>`<tr><td>${b.sec}</td><td>${b.n} шт</td></tr>`).join("")}</tbody></table></div><details class="more"><summary>На что идёт каждая доска</summary><table class="tb"><tbody>${h.wood.map(w=>`<tr><td>${w.name}<small>${w.sec}</small></td><td>${w.n>1?w.n+" × ":""}${String(w.len).replace(".",",")} м</td></tr>`).join("")}</tbody></table></details></div>
+<p class="small">Шланги, капельная лента, насос из баков и фильтр общие на обе фермы: ${tg(W2.plans[2].buy[2].cost)}. Если они уже куплены, второй раз не нужны. Запас доски на обрезки 10%. Уголки, пропитка, петли, труба и сетка – наша оценка.</p>`};
+const gain=()=>{const x=+$("early").value;$("earlyv").textContent=x+"%";let A=0,Y=0;$("h-gain").innerHTML=["mini","micro"].map(f=>{const g=gainOf(f,x),n=g.add-g.fy;return`<div><h3 style="margin-top:14px">${FN[f]}</h3><b class="num">${n>0?"+":"−"}\u00a0${k(Math.abs(n))}\u00a0₸</b>в год после откладывания ${k(g.fy)} на новую плёнку. ${n>0?`Теплица за ${k(g.once)}\u00a0₸ вернётся за ${nf(Math.ceil(g.once/n))} ${(y=>y%10===1&&y%100!==11?"год":y%10>1&&y%10<5&&(y%100<12||y%100>14)?"года":"лет")(Math.ceil(g.once/n))}.`:"Теплица себя не окупает."}</div>`}).join("")};
+const g0=gainOf("mini",0),dp=W2.plans[2].net-W2.plans[1].net;
+$("h-worth").innerHTML=`Если строить ради денег, то не в первый год. Две теплицы стоят ${rng([W2.houses.mini.once[0]+W2.houses.micro.once[0],W2.houses.mini.once[1]+W2.houses.micro.once[1]])}\u00a0₸, а дуги с плёнкой на четыре грядки ${tg([40000,80000])}. После замены плёнки раз в три года теплицы оставляют всего на ${k(dp)}\u00a0₸ в год больше, чем план «Необходимый». Окупить их может только ранний и поздний урожай по высокой цене. Проверьте это ползунком.`;
+$("h-size").onclick=e=>{const b=e.target.closest("button");if(b){hk=b.dataset.k;houseUI();houseList()}};$("h-step").onclick=e=>{const b=e.target.closest("button");if(b){hst=+b.dataset.i;houseUI()}};$("early").oninput=gain;houseUI();houseList();gain();
+
+const M=W2.micro;
+$("p-rack").innerHTML=`<h3>Один стеллаж дома, круглый год</h3><p>Зимой микрозелень, с марта по май рассада в стаканах, потом снова микрозелень. Четыре полки под лампами, нижняя тёмная: там семена всходят.</p><div class="view2"><div class="stage" id="s-rack"></div></div>
+<h3>Что купить на стеллаж</h3>${tbl(M.rack,`<tr class="tot"><td>Всё вместе</td><td></td><td>${tg(M.once)}</td></tr>`)}<p class="small">Лампы, лотки и мелочи – наша оценка. На Satu есть стеллажи и дороже 100 000 ₸, для лотков такие не нужны.</p>
+<h3>Сколько даёт микрозелень</h3><div class="slide"><div class="duo"><div><label for="bx">Коробочек по ${M.pack} г продаю в неделю: <b id="bxv"></b></label><input type="range" id="bx" min="5" max="75" step="5" value="20"><label for="bp">Цена коробочки: <b id="bpv"></b></label><input type="range" id="bp" min="300" max="1000" step="50" value="550"></div><div><span>Остаётся за месяц</span><b class="num" id="bm"></b><p id="bt"></p></div></div></div>
+<div class="duo"><div><b>Расход на один лоток</b>${tbl(M.tray,`<tr class="tot"><td>Лоток</td><td></td><td>${tg(M.per_tray)}</td></tr>`)}<p class="small">С лотка ${M.grams} г, это 6 коробочек. Четверть не продаётся и списывается. Коробочка ${M.box[0]}–${M.box[1]} ₸ отдельно. Урожай лотка: ${link("tray")}.</p></div><div><b>Откуда цена 400–700 ₸</b><p>В Павлодаре коробочка стоит от 700 ₸ (${link("mgkz")}), в Астане срез от 800 ₸ (${link("batva")}). Вес коробочки там не указан, 50 г – наше допущение. Начинающему продавцу дают меньше, поэтому расчёт от 400 ₸.</p></div></div>
+<b>Как растить</b><ol class="do"><li>Начните с редиса и гороха: они прощают ошибки. Горох замочить на 8–12 часов.</li><li>Рассыпать ровно: редис около 42 г, горох 150–300 г на лоток. Опрыскать.</li><li>2–3 дня в темноте на нижней полке под грузом 1–2 кг.</li><li>5–7 дней под лампами, 16 часов в день. Поливать снизу, в пустой лоток.</li><li>Срезать на 8–12 день, сухой, сразу в холодильник. Живёт 5–7 дней.</li></ol>
+<p class="warn"><b>Вода из скважины не подходит.</b> Она солёная, а микрозелень едят сырой. Берите питьевую: на лоток уходит 1–2 литра за весь срок. Плесень появляется при жаре выше 24 °C и без вентилятора, такой лоток выбросить. Требования к продаже еды уточните в санитарной службе.</p>
+<h3>Стаканы: рассада на продажу</h3><p>На тот же стеллаж входит ${M.cups} стаканов по 500 мл. Томат и черри сеять 25 марта – 5 апреля, продавать в мае.</p><div class="duo"><div>${tbl(M.cup,`<tr class="tot"><td>Один стакан</td><td></td><td>${tg(M.cup_sum)}</td></tr>`)}</div><div class="slide" style="margin-top:0"><label for="cn">Вырастить стаканов: <b id="cnv"></b></label><input type="range" id="cn" min="40" max="480" step="20" value="240"><label for="cp">Цена рассады: <b id="cpv"></b></label><input type="range" id="cp" min="100" max="500" step="25" value="250"><span>Остаётся в мае</span><b class="num" id="cm"></b><p id="ct"></p></div></div>`;
+const rackCalc=()=>{const b=+$("bx").value,p=+$("bp").value,per=M.grams/M.pack*(1-M.lose),t=b/per,cost=t*mid(M.per_tray)+b/(1-M.lose)*mid(M.box),m=(b*p-cost)*4.33,once=mid(M.once);$("bxv").textContent=b;$("bpv").textContent=p+" ₸";$("bm").textContent=(m<0?"− ":"")+r2(Math.abs(m),500)+" ₸";const tr=Math.ceil(t);$("bt").textContent=`Сеять ${tr} ${tr%10===1&&tr!==11?"лоток":tr%10>1&&tr%10<5&&(tr<12||tr>14)?"лотка":"лотков"} в неделю из 16 возможных. Стеллаж вернёт деньги примерно за ${m>0?(once/m).toFixed(1).replace(".",",")+" мес.":"–"} Дорога и ваш труд не посчитаны.`;
+ const n=+$("cn").value,q=+$("cp").value,s=n*.75,c=n*mid(M.cup_sum);$("cnv").textContent=n+(n>240?", нужен второй стеллаж":"");$("cpv").textContent=q+" ₸";$("cm").textContent=(s*q<c?"− ":"")+r2(Math.abs(s*q-c),500)+" ₸";$("ct").textContent=`Продано ${nf(s)} из ${n}: остальное не взошло или осталось. Расход ${r2(c,500)} ₸.`};
+for(const i of["bx","bp","cn","cp"])$(i).oninput=rackCalc;rackCalc();
+
+const cn=D.cn,shareOf=h=>{const s={wood:0,film:0,nail:0,water:0};h.items.forEach(i=>s[i.part]+=mid(i.cost));const t=Object.values(s).reduce((a,b)=>a+b);return[["wood","Доска","#d9a866"],["film","Плёнка","#8fd0f5"],["nail","Крепёж, пропитка, труба","#b06cc9"],["water","Сетка и шпагат","#6cc04a"]].map(x=>[...x,s[x[0]]/t*100])};
+$("p-why").innerHTML=`<h3>Почему метр даёт столько денег</h3><p>Выберите культуру. Цифра на ценнике – это три числа, перемноженные между собой.</p><div class="seg" id="y-pick" role="group" aria-label="Культура">${D.crops.map(c=>`<button data-id="${c.id}">${c.short}</button>`).join("")}</div><div class="chain" id="y-chain"></div><p id="y-text"></p>
+<p><b>Почему цена ниже магазинной.</b> В магазинной цене есть дорога, аренда, наценка и списание. Сосед или кафе берут у вас, только если дешевле.</p><p><b>Почему 70%.</b> Треть урожая уходит себе, вянет, трескается или не находит покупателя. Продадите больше – доход выше.</p>
+<h3>Почему столько стоят вещи из Китая</h3><p>${esc(cn.name)}: ${cn.cny[0]}–${cn.cny[1]} юаней × ${String(cn.rate).replace(".",",")} ₸ плюс доставка ${String(cn.w).replace(".",",")} кг × ${String(cn.cargo[0]).replace(".",",")}–${String(cn.cargo[1]).replace(".",",")} доллара × ${cn.usd} ₸. Выходит ${tg(cn.cost)}. Тяжёлое дешевле брать на месте: доска, плёнка, баки, удобрения.</p>
+<h3>Почему теплица такая дорогая</h3><div class="bar">${shareOf(W2.houses.mini).map(x=>`<i style="width:${x[3]}%;background:${x[2]}"></i>`).join("")}</div><div class="split-l">${shareOf(W2.houses.mini).map(x=>`<span><i style="background:${x[2]}"></i>${x[1]} ${Math.round(x[3])}%</span>`).join("")}</div>
+<p style="margin-top:14px">На мини ферму нужно ${String(W2.houses.mini.vol).replace(".",",")} м³ доски, куб стоит 145–170 тыс. ₸ (${link("wood")}, ${link("wood2")}). Больше всего сэкономит доска б/у: если достанется даром, мини теплица обойдётся в ${rng([W2.houses.mini.once[0]-W2.houses.mini.items[0].cost[0],W2.houses.mini.once[1]-W2.houses.mini.items[0].cost[1]])}\u00a0₸.</p>
+<h3>Где цифры могут подвести</h3><ul><li>Цены Караганды на доску в поиске не нашлись, взяты прайсы других городов. Позвоните на базу.</li><li>Цены из объявлений часто без даты. На плёнку в Satu цена стоит без подписи валюты.</li><li>Урожай посчитан для воды 2,3 мСм/см. Вода солёнее – урожай ниже.</li><li>Ваш труд, бензин и налоги не вычтены.</li></ul>`;
+const WHY={dill:"Зелень весит мало, но килограмм стоит дорого, и за лето её срезают несколько раз.",cherry:"Урожай почти как у обычного томата, а цена выше вдвое.",tomato:"Урожай большой, но в августе томаты есть у всех, и цена падает.",cucumber:"Растёт быстро и много. Дорогой только в начале июля.",zucchini:"Урожай неплохой, цена низкая: кабачок есть у каждого соседа.",potato:"Цена за килограмм самая низкая среди всех, а с метра выходит меньше трёх килограммов."};
+const whyShow=id=>{const c=C[id],p=Math.round(mid(c.p));document.querySelectorAll("#y-pick button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));$("y-chain").innerHTML=[[String(c.kg).replace(".",",")+" кг","вырастает на 1 м² в среднем по 400 вариантам погоды"],["× "+Math.round(D.sold*100)+"%","доходит до покупателя"],["× "+nf(p)+" ₸",`за кг со двора, середина между ${nf(c.p[0])} и ${nf(c.p[1])}`],["= "+nf(c.kg*D.sold*p)+" ₸","с одного метра за сезон"]].map(x=>`<div><b class="num">${x[0].replace(/ /g,"\u00a0")}</b>${x[1]}</div>`).join("");$("y-text").innerHTML=`${WHY[id]||esc(c.why)} В магазине: ${esc(c.ref)}. ${c.src.map(link).join(", ")}`};
+$("y-pick").onclick=e=>{const b=e.target.closest("button");if(b)whyShow(b.dataset.id)};whyShow("dill");
+const TB=[...document.querySelectorAll("[role=tab]")],tab=b=>{TB.forEach(x=>{const on=x===b;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;$(x.getAttribute("aria-controls")).hidden=!on});b.scrollIntoView({block:"nearest",inline:"nearest"});if(api)api.size()};
+document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b)tab(b)};document.querySelector(".tabs").onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const b=TB[(TB.indexOf(document.activeElement)+d+TB.length)%TB.length];tab(b);b.focus()}};
+
 const KEY="ferma-market",def=()=>({sold:D.sold*100,rows:Object.fromEntries(D.crops.map(c=>[c.id,[c.area,Math.round((c.p[0]+c.p[1])/20)*10]]))});let S=def();
 try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.rows){S.sold=+o.sold||70;for(const i in S.rows)if(Array.isArray(o.rows[i]))S.rows[i]=o.rows[i].map(x=>Math.max(0,+x||0))}}catch(e){}
 const num=()=>{let t=0,g=0,m=0;for(const c of D.crops){const[a,p]=S.rows[c.id],v=a*c.kg*S.sold/100;t+=v*p;g+=v;if(c.id!=="potato"&&c.id!=="radish")m+=a;$("v-"+c.id).textContent=nf(v*p)}$("total").textContent=nf(t)+"\u00a0₸";$("kg").textContent=nf(g)+" кг на продажу";$("soldv").textContent=S.sold+"%";$("area").textContent=`Грядок занято ${nf(m)} из 84 м², поля ${nf(S.rows.potato[0])} из 828 м².${m>84||S.rows.potato[0]>828?" Это больше, чем у вас есть.":""} Картофельное поле можно уменьшить и отдать часть под капусту или кабачок.`};
@@ -307,11 +401,11 @@ pickCrop();nav();addEventListener("scroll",()=>{pickCrop();nav()},{passive:true}
 const start=()=>{
  try{api=market3d(THREE,D,{calm})}catch(e){document.documentElement.classList.add("flat");return}
  window.api3=api;const tags={};for(const c of D.crops){const e=document.createElement("div");e.className="tag";e.innerHTML=`${c.short}<b>${r2(c.m2[2])}</b>`;$("s-rank").append(e);tags[c.id]=e}api.tags(tags);
- const st=[["rank",$("s-rank")],["crop",$("s-crop")],["plan",$("s-plan")]],hero=document.querySelector(".hero");let on=null,planned=false;
- const choose=()=>{let b=null,m=0;for(const s of st){const r=s[1].getBoundingClientRect(),v=Math.min(r.bottom,innerHeight)-Math.max(r.top,0),q=v/Math.min(r.height,innerHeight);if(v>0&&q>m){m=q;b=s}}if(b&&b!==on){on=b;api.stage(b[0],b[1]);if(b[0]==="crop"){api.crop(now)}if(b[0]==="plan"&&!planned){planned=true;api.plan(plan)}}return b};
+ const st=[["rank",$("s-rank")],["crop",$("s-crop")],["plan",$("s-plan")],["house",$("s-house")],["rack",$("s-rack")]],hero=document.querySelector(".hero");let on=null,planned=false;
+ const choose=()=>{let b=null,m=0;for(const s of st){const r=s[1].getBoundingClientRect(),v=Math.min(r.bottom,innerHeight)-Math.max(r.top,0),q=v/Math.min(r.height,innerHeight);if(v>0&&q>m){m=q;b=s}}if(b&&b!==on){on=b;api.stage(b[0],b[1]);if(b[0]==="crop"){api.crop(now)}if(b[0]==="house")api.house(hk,hst);if(b[0]==="plan"&&!planned){planned=true;api.plan(plan)}}return b};
  let live=true;const loop=t=>{requestAnimationFrame(loop);if(!live)return;const b=choose();if(!b)return;const r=hero.getBoundingClientRect();if(b[0]==="rank")api.pan(Math.min(1,Math.max(0,-r.top/Math.max(1,r.height-innerHeight))));api.frame(t)};
  document.addEventListener("visibilitychange",()=>live=!document.hidden);new ResizeObserver(()=>api.size()).observe(document.body);addEventListener("resize",()=>api.size());
- let x0=null;$("s-crop").addEventListener("pointerdown",e=>{x0=e.clientX});addEventListener("pointermove",e=>{if(x0!==null){api.drag(e.clientX-x0);x0=e.clientX}});for(const n of["pointerup","pointercancel"])addEventListener(n,()=>x0=null);
+ let x0=null;for(const n of["s-crop","s-house","s-rack"])$(n).addEventListener("pointerdown",e=>{x0=e.clientX});addEventListener("pointermove",e=>{if(x0!==null){api.drag(e.clientX-x0);x0=e.clientX}});for(const n of["pointerup","pointercancel"])addEventListener(n,()=>x0=null);
  requestAnimationFrame(loop)};
 document.fonts&&document.fonts.ready?document.fonts.ready.then(start):start();
 }

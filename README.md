@@ -40,7 +40,7 @@
 ```sh
 pip install shapely numpy
 python3 tools/model.py        # пересчитает web/data.js, firmware/zones.yaml и таблицы в docs/
-python3 tools/market.py       # доход с метра и три плана вложений: web/market-data.js
+python3 tools/market.py       # доход с метра, планы, теплица и стеллаж (two.py): web/market-data.js
 python3 tools/pack_market.py OUT.html ПАПКА_THREE ШРИФТЫ.css  # страница «Огород на продажу» (web/market.html) одним файлом
 firmware/test.sh              # симуляция полива, меньше минуты после первой сборки (нужен esphome)
 node tools/export_glb.js      # обновит models/*.glb (нужен playwright)

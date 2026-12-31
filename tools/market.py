@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 import simulate as sim
+import two
 
 ROOT = Path(__file__).resolve().parent.parent
 FARM = json.loads((ROOT / "web/data.js").read_text().split("window.FARM = ", 1)[1].rstrip().rstrip(";"))
@@ -289,6 +290,11 @@ def main():
                 seeds={i: dict(q=s["q"] if isinstance(s["q"], list) else [s["q"]], look=s["look"]) for i, s in seeds.items()}, ask=FARM["seed_ask"], ec=EC, buy=[
                     dict(id=x, name=shop[x]["name"], q=shop[x].get("q"), qty=shop[x]["qty"], find=shop[x].get("find"), cost=[round(v, -2) for v in cost(x, 1)] if shop[x].get("cny") or shop[x].get("kzt") else None)
                     for x in ("ec", "ammophos", "k2so4", "ams", "urea", "tape20", "tape30", "pump24", "filter34", "filter1", "regulator", "cover", "hoops", "valve", "esp8", "pump", "soil", "filmmotor")])
+    data["two"] = two.build(crops, FARM, cost)
+    data["src"] = {**SRC, **data["two"].pop("src")}
+    # Как из юаней выходит цена в списке: лента для грядок
+    t = shop["tape20"]
+    data["cn"] = dict(name=t["name"], cny=t["cny"], w=t["w"], rate=RATE, cargo=CARGO, usd=USD, cost=[round(x, -2) for x in cost("tape20", 1)])
     (ROOT / "web/market-data.js").write_text("// Создано tools/market.py, руками не править\nwindow.MARKET = " + json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=float) + ";\n")
     for c in crops:
         print(f'{c["short"]:10} {c["kg"]:5} кг/м²  {c["m2"][0]:5}–{c["m2"][1]:5} ₸/м²  удачных {c["good"]}/10  полив {c["lit"]}')
@@ -296,8 +302,10 @@ def main():
         print(lv["name"], [sum(g["cost"][i] for g in lv["groups"]) for i in (0, 1)])
         for g in lv["groups"]:
             print("   ", g["name"], g["cost"], "каждый год" if g["year"] else "")
-    for p in plans:
-        print(p)
+    for p in plans + data["two"]["plans"]:
+        print({k: v for k, v in p.items() if k not in ("buy", "yearly")})
+    for k, h in data["two"]["houses"].items():
+        print(k, h["area"], "м², доска", h["vol"], "м³, плёнка", h["film"], "м, зазор", h["gap"], "м,", h["once"])
 
 
 if __name__ == "__main__":
