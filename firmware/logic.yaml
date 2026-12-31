@@ -2,22 +2,29 @@
 # Снаружи нужны: клапаны v1..v7 и v8 (наполнение баков), насосы booster (огород, из баков)
 # и well (скважина), мотор плёнки film_up и film_down, датчики m1..m5 (влажность, %), flow (л/мин),
 # air_temp, tank_temp и film_temp (°C), поплавки tank_low (ON = вода есть) и tank_full (ON = полные),
-# часы ferma_time. Раз в минуту снаружи вызывают tick(час, день года) и film_tick(час).
+# часы ferma_time, скрипт notify(текст): отправить сообщение на телефон.
+# Раз в минуту снаружи вызывают tick(час, день года) и film_tick(час).
 #
 # День: с day_start (6:00) картофель из скважины, в 19:00 огород из баков, потом наполнение баков.
-# После day_end (22:00) ни один клапан не открыт. Что не успели на поле, завтра поливается первым.
+# После day_end (22:00) ни один клапан не открыт. Что не успели на поле, завтра поливается первым,
+# даже если днём отключали свет.
+# Авария останавливает только свою линию. Назавтра линия пробует ещё раз: ложная тревога не высушит грядки.
 
 globals:
-  - id: fault
-    type: bool
-    initial_value: "false"
+  - id: fault              # биты аварий: 1 огород, 2 поле, 4 баки, 8 течь при выключенных насосах (полив не запрещает)
+    type: int
+    initial_value: "0"
+  - {id: fault_day, type: int, initial_value: "-1"}   # в какой день случилась
   - id: job                # что идёт: 0 ничего, 1 огород, 2 картофель, 3 баки
     type: int
     initial_value: "0"
   - id: cold_days          # сколько вечеров подряд огород отложен из-за холодной воды
     type: int
     initial_value: "0"
-  - id: bad_flow_s         # сколько секунд подряд расход не в норме
+  - id: bad_flow_s         # сколько секунд подряд воды мало или она течёт сама
+    type: int
+    initial_value: "0"
+  - id: burst_s            # сколько секунд подряд воды слишком много: пустая лента заполняется до полутора минут
     type: int
     initial_value: "0"
   - id: litres_today
@@ -27,6 +34,9 @@ globals:
   - {id: mask, type: int, initial_value: "15"}                       # какие зоны взять в этот запуск
   - {id: todo, type: int, initial_value: "0"}                        # осталось на сегодня
   - {id: left, type: int, initial_value: "0", restore_value: true}   # не успели вчера, начать с них
+  - {id: owed, type: int, initial_value: "0", restore_value: true}   # сегодня ещё не политы: нужны, если отключат свет
+  - {id: cur, type: int, initial_value: "-1"}                        # какая зона поля идёт сейчас
+  - {id: booted, type: bool, initial_value: "false"}                 # остаток после отключения света уже учтён
   # День года, в который дело уже сделано: после отключения света полив не повторится
   - {id: field_day, type: int, initial_value: "-1", restore_value: true}
   - {id: garden_day, type: int, initial_value: "-1", restore_value: true}
@@ -87,7 +97,7 @@ button:
     on_press:
       - lambda: |-
           id(job) = 0;
-          id(todo) = 0;
+          id(todo) = id(owed) = 0;
           id(halt)->execute();
           id(status).publish_state("Остановлено вручную");
   - platform: template
@@ -101,8 +111,7 @@ button:
     name: "Сбросить аварию"
     on_press:
       - lambda: |-
-          id(fault) = false;
-          id(bad_flow_s) = 0;
+          id(fault) = id(bad_flow_s) = id(burst_s) = 0;
           id(status).publish_state("Готов");
 
 sprinkler:
@@ -116,14 +125,14 @@ sprinkler:
     # Без этой строки насос всю паузу между зонами давит в закрытые клапаны
     pump_switch_off_during_valve_open_delay: true
     valves:
-      - {valve_switch: {name: "Огород 1", id: z1}, enable_switch: {name: "Огород 1 в очереди", id: e1}, run_duration: 60s, valve_switch_id: v1, pump_switch_id: booster}
-      - {valve_switch: {name: "Огород 2", id: z2}, enable_switch: {name: "Огород 2 в очереди", id: e2}, run_duration: 60s, valve_switch_id: v2, pump_switch_id: booster}
-      - {valve_switch: {name: "Огород 3", id: z3}, enable_switch: {name: "Огород 3 в очереди", id: e3}, run_duration: 60s, valve_switch_id: v3, pump_switch_id: booster}
-      - {valve_switch: {name: "Картофель 1", id: z4}, enable_switch: {name: "Картофель 1 в очереди", id: e4}, run_duration: 60s, valve_switch_id: v4, pump_switch_id: well}
-      - {valve_switch: {name: "Картофель 2", id: z5}, enable_switch: {name: "Картофель 2 в очереди", id: e5}, run_duration: 60s, valve_switch_id: v5, pump_switch_id: well}
-      - {valve_switch: {name: "Картофель 3", id: z6}, enable_switch: {name: "Картофель 3 в очереди", id: e6}, run_duration: 60s, valve_switch_id: v6, pump_switch_id: well}
-      - {valve_switch: {name: "Картофель 4", id: z7}, enable_switch: {name: "Картофель 4 в очереди", id: e7}, run_duration: 60s, valve_switch_id: v7, pump_switch_id: well}
-      - {valve_switch: {name: "Баки", id: z8}, enable_switch: {name: "Баки в очереди", id: e8}, run_duration: 60s, valve_switch_id: v8, pump_switch_id: well}
+      - {valve_switch: {name: "Огород 1", id: z1}, enable_switch: {name: "Огород 1 в очереди", id: e1}, run_duration: 300s, valve_switch_id: v1, pump_switch_id: booster}
+      - {valve_switch: {name: "Огород 2", id: z2}, enable_switch: {name: "Огород 2 в очереди", id: e2}, run_duration: 300s, valve_switch_id: v2, pump_switch_id: booster}
+      - {valve_switch: {name: "Огород 3", id: z3}, enable_switch: {name: "Огород 3 в очереди", id: e3}, run_duration: 300s, valve_switch_id: v3, pump_switch_id: booster}
+      - {valve_switch: {name: "Картофель 1", id: z4}, enable_switch: {name: "Картофель 1 в очереди", id: e4}, run_duration: 300s, valve_switch_id: v4, pump_switch_id: well}
+      - {valve_switch: {name: "Картофель 2", id: z5}, enable_switch: {name: "Картофель 2 в очереди", id: e5}, run_duration: 300s, valve_switch_id: v5, pump_switch_id: well}
+      - {valve_switch: {name: "Картофель 3", id: z6}, enable_switch: {name: "Картофель 3 в очереди", id: e6}, run_duration: 300s, valve_switch_id: v6, pump_switch_id: well}
+      - {valve_switch: {name: "Картофель 4", id: z7}, enable_switch: {name: "Картофель 4 в очереди", id: e7}, run_duration: 300s, valve_switch_id: v7, pump_switch_id: well}
+      - {valve_switch: {name: "Баки", id: z8}, enable_switch: {name: "Баки в очереди", id: e8}, run_duration: 300s, valve_switch_id: v8, pump_switch_id: well}
 
 script:
   # Закрыть всё. Следующий запуск раньше, чем через ${settle_ms} мс, контроллер молча потерял бы
@@ -139,9 +148,9 @@ script:
     parameters: {job_id: int}
     then:
       - lambda: |-
-          if (id(fault)) { id(status).publish_state("Авария не сброшена, полив запрещён"); return; }
+          if (id(fault) >> (job_id - 1) & 1) { id(status).publish_state("Авария на этой линии не сброшена, полив запрещён"); return; }
           if (id(job) != 0 || id(ctl).active_valve().has_value()) return;
-          if (id(stop_ms) && millis() - id(stop_ms) < ${settle_ms}) { id(status).publish_state("Закрываю клапаны, повторите через 10 секунд"); return; }
+          if (id(stop_ms) && millis() - id(stop_ms) < ${settle_ms}) { id(status).publish_state("Закрываю клапаны, повторите через минуту"); return; }
           bool frost = !std::isnan(id(air_temp).state) && id(air_temp).state < 3.0f;
           if (job_id == 1 && !id(tank_low).state) {
             id(status).publish_state("Баки пусты, огород не полит. Сейчас долью"); return;
@@ -170,6 +179,10 @@ script:
           if (fill) { id(ctl).set_valve_run_duration(7, (uint32_t) (${fill_max_min} * ${sec_per_min})); en[7]->turn_on(); }
           else en[7]->turn_off();
 
+          if (job_id == 2) {
+            id(owed) = id(todo);
+            for (int i = 3; i < 7; i++) if (en[i]->state) id(owed) |= 1 << (i - 3);
+          }
           if (job_id == 1 && queued > 0) {
             // Холодная вода тормозит томаты и огурцы, но сушить их дольше одного дня нельзя
             if (!std::isnan(id(tank_temp).state) && id(tank_temp).state < id(warm).state && id(cold_days) < 1) {
@@ -182,19 +195,23 @@ script:
             id(status).publish_state(frost ? "Холоднее +3 °C, полив пропущен" : job_id == 3 ? "Баки уже полные" : "Земля влажная, полив не нужен");
             return;
           }
-          id(bad_flow_s) = 0;
+          id(bad_flow_s) = id(burst_s) = 0;
           id(job) = job_id;
           id(status).publish_state(job_id == 1 ? "Поливаю огород" : queued ? "Поливаю картофель" : "Наполняю баки");
           id(ctl).start_full_cycle();
 
+  # bit: какая линия встала, см. fault. Течь при выключенных насосах полив не отменяет: только сообщаем
   - id: stop_alarm
-    parameters: {why: std::string}
+    parameters: {why: std::string, bit: int}
     then:
       - lambda: |-
-          id(fault) = true;
-          id(job) = 0;
-          id(halt)->execute();
-          id(status).publish_state("АВАРИЯ: " + why);
+          id(fault) |= bit;
+          auto now = id(ferma_time).now();
+          id(fault_day) = now.is_valid() ? now.day_of_year : -1;
+          if (bit != 8) { id(job) = 0; id(halt)->execute(); }
+          std::string text = "АВАРИЯ: " + why + (bit == 8 ? "" : ". Остальные линии работают, эту проверю завтра ещё раз");
+          id(status).publish_state(text);
+          id(notify)->execute(text);
           ESP_LOGE("poliv", "ALARM %s", why.c_str());
 
   # Баки опустели посреди полива огорода. Остаток зон решат датчики завтра вечером.
@@ -230,6 +247,7 @@ script:
           switch_::Switch *en[4] = {id(e4), id(e5), id(e6), id(e7)};
           for (int i = 0; i < 4; i++)
             if ((id(mask) >> i & 1) && i + 3 >= now && en[i]->state) id(todo) |= 1 << i;
+          id(owed) = id(todo);
           id(job) = 0;
           id(halt)->execute();
 
@@ -241,6 +259,11 @@ script:
       - lambda: |-
           bool busy = id(job) != 0 || id(ctl).active_valve().has_value() || id(well).state || id(booster).state;
           bool settling = id(stop_ms) && millis() - id(stop_ms) < ${settle_ms};
+          // Отключали свет: зоны, которым не хватило воды, поливаются сегодня же или завтра первыми
+          if (!id(booted)) {
+            id(booted) = true;
+            if (id(owed)) (id(field_day) == day ? id(todo) : id(left)) |= id(owed);
+          }
           if (hour >= (int) id(day_end).state || hour < (int) id(day_start).state) {
             if (busy) {
               id(pause_field)->execute();
@@ -250,12 +273,13 @@ script:
             }
             if (id(todo)) {
               id(left) = id(todo);
-              id(todo) = 0;
+              id(todo) = id(owed) = 0;
               id(status).publish_state("Время полива вышло, остаток поля полью завтра первым");
             }
             return;
           }
-          if (!id(auto_on).state || id(fault)) return;
+          if (id(fault) && id(fault_day) != day) id(fault) = id(bad_flow_s) = id(burst_s) = 0;  // новый день - новая попытка
+          if (!id(auto_on).state) return;
           bool evening = hour >= (int) id(garden_at).state;
           // Огород важнее: на жаре он без воды не переживёт и дня, поле подождёт час
           if (busy) {
@@ -282,7 +306,7 @@ script:
             id(start_cycle)->execute(2);
             return;
           }
-          if (id(todo)) { id(mask) = id(todo); id(todo) = 0; id(start_cycle)->execute(2); }
+          if (id(todo) && !(id(fault) & 2)) { id(mask) = id(todo); id(todo) = 0; id(start_cycle)->execute(2); }
 
   # Плёнка: днём открыта, к вечеру закрыта. Мотор сам встаёт на концевиках, время - запас.
   - id: film_move
@@ -322,27 +346,31 @@ interval:
           static const float norm[7] = {${z1_lpm}, ${z2_lpm}, ${z3_lpm}, ${z4_lpm}, ${z5_lpm}, ${z6_lpm}, ${z7_lpm}};
           float q = std::isnan(id(flow).state) ? 0.0f : id(flow).state;
           id(litres_today) += q / 60.0f;
-          if (id(fault)) return;
           auto z = id(ctl).active_valve();
           bool pumping = id(well).state || id(booster).state;
-          const char *why = nullptr;
-          if (pumping && z.has_value()) {
-            float low = *z < 7 ? norm[*z] * 0.4f : ${fill_min_lpm};
-            if (q < low) why = "мало воды: насос, фильтр или клапан";
-            else if (*z < 7 && q > norm[*z] * 1.6f) why = "слишком большой расход: порвана лента или труба";
-          } else if (!pumping && !z.has_value() && q > 1.0f) {
-            why = "вода течёт при выключенных насосах";
-          }
-          id(bad_flow_s) = why ? id(bad_flow_s) + 1 : 0;
-          if (id(bad_flow_s) >= ${flow_grace_s}) {
-            std::string s = why;
+          // Зона поля отработала: вычеркнуть её из долга
+          int on = id(job) == 2 && z.has_value() ? (int) *z : -1;
+          if (id(job) == 2 && on != id(cur) && id(cur) >= 3) id(owed) &= ~(1 << (id(cur) - 3));
+          id(cur) = on;
+          // Баки включили кнопкой клапана, когда они уже полные: момент заполнения не придёт
+          if (z.has_value() && *z == 7 && id(tank_full).state) { id(tank_filled)->execute(); return; }
+          bool low = pumping && z.has_value() && q < (*z < 7 ? norm[*z] * 0.4f : ${fill_min_lpm});
+          bool burst = pumping && z.has_value() && *z < 7 && q > norm[*z] * 1.6f;
+          bool leak = !pumping && !z.has_value() && q > 1.0f && !(id(fault) & 8);
+          id(bad_flow_s) = low || leak ? id(bad_flow_s) + 1 : 0;
+          id(burst_s) = burst ? id(burst_s) + 1 : 0;
+          if (id(bad_flow_s) >= ${flow_grace_s} || id(burst_s) >= ${burst_grace_s}) {
+            std::string s = leak ? "вода течёт при выключенных насосах" : burst ? "слишком большой расход: порвана лента или труба" : "мало воды: насос, фильтр или клапан";
             if (z.has_value()) s += *z < 7 ? ", зона " + to_string(*z + 1) : std::string(", наполнение баков");
-            id(stop_alarm)->execute(s);
+            id(bad_flow_s) = id(burst_s) = 0;
+            id(stop_alarm)->execute(s, leak ? 8 : *z < 3 ? 1 : *z < 7 ? 2 : 4);
             return;
           }
           // Цикл закончился сам
           if (id(job) != 0 && !z.has_value() && !id(ctl).queued_valve().has_value() && !pumping && !id(ctl_main).state) {
             bool short_fill = id(e8).state && !id(tank_full).state;
             id(job) = 0;
-            id(status).publish_state(short_fill ? "Баки не наполнились за отведённое время: проверьте скважину и поплавок" : "Готов");
+            std::string text = short_fill ? "Баки не наполнились за отведённое время: проверьте скважину и поплавок" : "Готов";
+            id(status).publish_state(text);
+            if (short_fill) id(notify)->execute(text);
           }

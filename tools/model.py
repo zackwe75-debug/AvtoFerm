@@ -19,7 +19,7 @@ from shapely.affinity import rotate, translate
 import numpy as np
 
 import simulate
-from catalog import BEDS, BUILD, POTATO_SALT, SEEDS, SHOP, STEPS
+from catalog import BEDS, BUILD, POTATO_SALT, SEED_ASK, SEEDS, SHOP, STEPS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -184,6 +184,9 @@ def build():
             i = [j for j, d in enumerate(days) if d.month == m]
             part = float(np.percentile(x[i].max(0), 75)) / top if i else 0.0
             share[key, m] = min(1.0, part) if part > 0.03 else 0.0
+    # В сентябре на грядках ещё стоят перец, свёкла и морковь, а земля теряет около 40% от июльского.
+    # Лишнего не польёт: мокрую грядку контроллер пропускает по датчику.
+    share["gar", 9] = max(share["gar", 9], 0.4)
     total = [float(pot.sum(0).mean()), float(gar.sum(0).mean())]
     f_min = [peak_p * a / crop_m2 * 1000 / q * 60 for a, q in zip(f_area, f_flow)]
     g_min = peak_g / 3 * 1000 / g_flow * 60
@@ -210,9 +213,19 @@ def build():
     feed_len = sum(math.dist(*f["pts"]) + math.dist(*f["head"]) for f in feeders)
     q = max(f_flow) / 1000
     far = math.dist(*feeders[0]["pts"]) + math.dist(*feeders[0]["head"])
-    losses = dict(emitter=10.0, filter=3.0, valve=2.0, regulator=6.0,
-                  hose=round((head_loss(q, hose_len, HOSE_ID) + head_loss(q, far)) * 1.15, 2))
+    # Напор у скважины, м: первый регулятор держит 2,5 бар, перед ним фильтр и сам регулятор.
+    # Этих 25 м должно хватить на шланг, Вентури, второй регулятор, клапан и 1 бар в ленте.
+    losses = dict(setting=25.0, filter=3.0, regulator=4.0)
+    behind = dict(hose=(head_loss(q, hose_len, HOSE_ID) + head_loss(q, far)) * 1.15, venturi=6.0, regulator=4.0, valve=2.0, tape=10.0)
+    assert sum(behind.values()) < losses["setting"], behind
     head = sum(losses.values())
+    # Кабель датчиков: от щита по грядкам, от щита к двум датчикам в поле, от щита к бакам двумя нитками.
+    # Сверху: четыре спуска со щита по 1,5 м, заход к пяти датчикам по 1 м, 3 м к датчику под плёнкой, запас 10%
+    shield = at(15.1, 7.0)
+    way = lambda *p: sum(math.dist(a, b) for a, b in zip(p, p[1:]))  # noqa: E731
+    in_bed = [at(beds[k]["u"] - 1.75, beds[k]["v"]) for k in (2, 6, 10)]
+    in_row = [[a + (b - a) * 0.42 for a, b in zip(*rows[k][:2])] for k in (9, 27)]
+    bus = 1.1 * (way(shield, *in_bed) + way(shield, node_b, *in_row) + 2 * way(shield, at(2.9, 4.4), at(2.9, 3.35)) + 14)
     # Чем тоньше шланг, тем больше напора он съедает: метры на всей длине до поля
     hoses = [[d, round(head_loss(q, hose_len, d / 1000) * 1.15, 1)] for d in (16, 19, 25, 32)]
     even = [[b, *lateral(-DROP * 28 / 60, bump=b)] for b in (0.0, 0.5, 1.0, 2.0)]
@@ -235,7 +248,7 @@ def build():
         water=dict(season=season, peak_pot=peak_p, peak_gar=peak_g, total=total,
                    flow=[g_flow] * 3 + f_flow, minutes=[g_min] * 3 + f_min, tank=TANKS,
                    head=head, losses=losses, q=q, ec=EC_WATER, leach=LEACH, share=share,
-                   hose_len=hose_len, tank_len=tank_len, pipe=feed_len, hoses=hoses, even=even),
+                   hose_len=hose_len, tank_len=tank_len, pipe=feed_len, bus=bus, hoses=hoses, even=even),
         plant_day=PLANT_DAY.isoformat(), fert=fertilizer(crop_m2, bed_m2),
         sim=sim,
     )
@@ -264,7 +277,7 @@ def quantities(D):
     f, m, w = D["field"], D["mini"], D["water"]
     return dict(
         tape30=f["tape"], tape20=m["tape"], starts=ROWS + 3 * BED_LINES, ends=ROWS + 3 * BED_LINES,
-        pipe=w["pipe"] + 25, hose=w["hose_len"], tank_hose=w["tank_len"], head=w["head"], q=w["q"], tubers=f["seed_kg"], zones=3 + FIELD_ZONES, fert=D["fert"],
+        pipe=w["pipe"] + 25, hose=w["hose_len"], tank_hose=w["tank_len"], bus=w["bus"], head=w["head"], q=w["q"], tubers=f["seed_kg"], zones=3 + FIELD_ZONES, fert=D["fert"],
     )
 
 
@@ -277,13 +290,19 @@ def main():
     D = build()
     checks(D)
     Q = quantities(D)
-    shop = [dict(g, items=[{k: x(Q) if callable(x) else x for k, x in it.items()} for it in g["items"]])
-            for g in SHOP]
+    def item(it):
+        it = {k: x(Q) if callable(x) else x for k, x in it.items()}
+        if isinstance(it.get("q"), str):
+            it["q"] = [it["q"]]
+        return it
+
+    shop = [dict(g, items=[item(it) for it in g["items"]]) for g in SHOP]
+    seeds = [item(it) for it in SEEDS]
     every = [it for g in shop for it in g["items"]]
     D["budget"] = dict(cny=[sum(it["cny"][i] for it in every if it.get("cny")) for i in (0, 1)], kg=sum(it.get("w", 0) for it in every),
                        home=[sum(it["kzt"][i] for it in every if it.get("kzt")) for i in (0, 1)], rate=67.9, usd=457, cargo=[1.5, 3.2])
     share = D["water"].pop("share")
-    D.update(shop=shop, seeds=SEEDS, steps=STEPS, build=BUILD)
+    D.update(shop=shop, seeds=seeds, seed_ask=SEED_ASK, steps=STEPS, build=BUILD)
     D = rnd(D)
     (ROOT / "web/data.js").write_text(
         "// Создано tools/model.py, руками не править\nwindow.FARM = "
@@ -300,17 +319,22 @@ def main():
         y.append(f'  k_{name}: "' + ", ".join(f"{share[key, m]:.2f}f" for m in range(1, 13)) + '"')
     (ROOT / "firmware/zones.yaml").write_text("\n".join(y) + "\n")
 
+    pic = lambda it: f'<img src="../web/goods/{it["id"]}.webp" width="88" alt="">'  # noqa: E731
+    query = lambda it: "<br>".join(f"`{x}`" for x in it["q"]) if it.get("q") else "купить на месте"  # noqa: E731
     t = ["# Список покупок", "",
-         "Создано `tools/model.py`. Цены - мой ориентир в юанях, на Pinduoduo не проверялись.",
-         "Колонка «Запрос» копируется в поиск Pinduoduo.", ""]
+         "Создано `tools/model.py`. Цены – мой ориентир в юанях, на Pinduoduo не проверялись. Картинки – рисунки товара, а не фото продавца.",
+         "Колонка «Запрос» копируется в поиск Pinduoduo. Удобнее с телефона: на сайте у каждого товара есть кнопка «Копировать» и отметка «Куплено».", ""]
     for g in shop:
-        t += [f"## {g['title']}", "", g.get("note", ""), "", "| Что | Сколько | Запрос | На что смотреть | ≈ ¥ | ≈ кг |", "|---|---|---|---|---|---|"]
+        t += [f"## {g['title']}", "", *([g["note"], ""] if g.get("note") else []), "| | Что | Сколько | Запрос | На что смотреть | ≈ ¥ | ≈ кг |", "|---|---|---|---|---|---|---|"]
         for it in g["items"]:
             cny = "–".join(map(str, it["cny"])) if it.get("cny") else "–"
-            t.append(f"| {it['name']} | {it['qty']} | {it.get('q') or 'купить на месте'} | {it['look']} | {cny} | {it.get('w', '–')} |")
+            t.append(f"| {pic(it)} | {it['name']} | {it['qty']} | {query(it)} | {it['look']} | {cny} | {it.get('w', '–')} |")
         t.append("")
-    t += ["## Семена", "", "| Культура | Сколько | Запрос | Примечание |", "|---|---|---|---|"]
-    t += [f"| {s['name']} | {s['qty']} | {s['q']} | {s['look']} |" for s in SEEDS]
+    t += ["## Семена", "", "Берите продавца с фитосанитарным сертификатом (植物检疫证书): без него посылку могут задержать. Заказывайте отдельно от деталей.", "", "| | Культура | Сколько | Запрос | Примечание |", "|---|---|---|---|---|"]
+    t += [f"| {pic(s)} | {s['name']} | {s['qty']} | {query(s)} | {s['look']} |" for s in seeds]
+    t += ["", "## Вопросы продавцу", "", "Скопируйте вопрос в чат магазина до оплаты.", "", "| Товар | Вопрос | Перевод |", "|---|---|---|"]
+    t += [f"| {it['name']} | {it['ask'][0]} | {it['ask'][1]} |" for it in every if it.get("ask")]
+    t.append(f"| Все семена | {SEED_ASK[0]} | {SEED_ASK[1]} |")
     (ROOT / "docs/zakupka.md").write_text("\n".join(t) + "\n")
 
     lo, hi = D["budget"]["cny"]
@@ -345,7 +369,7 @@ def main():
 
     print(f"поле: {f['plants']} кустов, лента {f['tape']:.0f} м, ряды {f['row_len']}, клубни {f['seed_kg']:.0f} кг, урожай на пресной воде {f['harvest_t']} т")
     print(f"огород: {m['len']:.1f} м, ширина {m['width']}, грядки {m['bed_m2']:.1f} м2, лента {m['tape']:.0f} м, просвет до поля {D['gap']:.1f} м")
-    print("вода:", {a: w[a] for a in ("peak_pot", "peak_gar", "total", "flow", "minutes", "head", "losses", "hose_len", "tank_len", "pipe", "hoses", "even")})
+    print("вода:", {a: w[a] for a in ("peak_pot", "peak_gar", "total", "flow", "minutes", "head", "losses", "hose_len", "tank_len", "pipe", "bus", "hoses", "even")})
     print("удобрения:", {r["name"]: (round(r["field"], 1), round(r["garden"], 1)) for r in D["fert"]["rows"]}, "карбамид на зону, г/нед", round(D["fert"]["urea_zone"]), "в баки", round(D["fert"]["urea_tank"]))
     print("посылки:", round(sum(it.get("w", 0) for g in shop for it in g["items"]), 1), "кг")
     print(f"закупка в Китае: {lo}-{hi} юаней")

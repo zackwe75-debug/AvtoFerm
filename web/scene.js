@@ -63,14 +63,14 @@ window.buildFarm = function (THREE, F) {
   const beam = (g, a, b, w, t, m, o) => add(g, link(Box(w, a.distanceTo(b), t), a, b), m, null, o);
 
   // Трубы. По ним видно воду: пока линия работает, по трубе бегут светлые волны. uv.x - метры вдоль
-  const flowM = {}, uT = { value: 0 };
+  const flowM = {}, uT = { value: 0 }, LATER = 100; // лента укладывается позже раздачи: её метры считаются с сотни
   const flow = key => flowM[key] || (flowM[key] = (() => {
-    const m = mat(key === "hose" || key === "tank" ? "#1f66b5" : "#22262b", { roughness: 0.5 }), on = { value: 0 };
-    m.userData.on = on;
+    const m = mat(key === "hose" || key === "tank" ? "#1f66b5" : "#22262b", { roughness: 0.5 }), on = { value: 0 }, cut = { value: 1e6 };
+    m.userData.on = on; m.userData.cut = cut;
     m.onBeforeCompile = s => {
-      s.uniforms.uOn = on; s.uniforms.uT = uT;
+      s.uniforms.uOn = on; s.uniforms.uT = uT; s.uniforms.uCut = cut;
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float len;varying float vL;uniform float uOn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvL=len;" + (key === "hose" || key === "tank" ? "transformed-=normal*.011*(1.-uOn)*step(0.,normal.y)*normal.y;" : ""));
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vL;uniform float uOn,uT;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat w=pow(.5+.5*sin(vL*5.-uT*6.),6.);totalEmissiveRadiance+=uOn*(vec3(.0,.13,.3)+vec3(.12,.5,.85)*w);");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vL;uniform float uOn,uT,uCut;").replace("#include <clipping_planes_fragment>", "if(vL>uCut)discard;\n#include <clipping_planes_fragment>").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat w=pow(.5+.5*sin(vL*5.-uT*6.),6.);totalEmissiveRadiance+=uOn*(vec3(.0,.13,.3)+vec3(.12,.5,.85)*w);");
     };
     m.customProgramCacheKey = () => "flow" + (key === "hose" || key === "tank"); return m;
   })());
@@ -208,6 +208,7 @@ window.buildFarm = function (THREE, F) {
   const leafM = k => windy(mat("#ffffff", { vertexColors: true, side: THREE.DoubleSide, roughness: 0.72 }), k);
 
   // Клочья степной травы вокруг участков
+  const belt = [];
   {
     const o = bag(); for (let i = 0; i < 7; i++) { const a = i * G; leaf(o, V(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03), a, 0.95 + 0.09 * i, 0.3, 0.026, 0.4, "#5f6a3a", ["#a59a5c", "#8f9450", "#b8a768"][i % 3]); }
     const inside = (p, A, k) => { let s = 0; for (let i = 0; i < 4; i++) { const a = A[i], b = A[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / L; s += c > -k ? 1 : c < k ? -1 : 0; if (Math.abs(c) < k) s += 9; } return Math.abs(s) >= 4; };
@@ -222,13 +223,14 @@ window.buildFarm = function (THREE, F) {
     const spot = []; for (let i = 0; i < 900 && spot.length < 170; i++) { const r = 24 + 80 * rnd(), a = rnd() * 6.28, p = [Math.cos(a) * r, Math.sin(a) * r - 14], [u, v] = uv(p); if (inside(p, F.field.poly, 1.5) || inside(p, F.mini.poly, 1.5) || (u > -7 && u < 0) || (u > -1 && u < 20 && v > -2 && v < 17)) continue; for (let k = 0; k < 1 + rnd() * 3; k++) spot.push([p[0] + rnd() * 2.4, p[1] + rnd() * 2.4]); }
     spread(geom(clump), spot, ["#6d7d3c", "#7f8a45", "#5f7138"], 0.7, 1.7);
     const tree = bag(); solid(tree, Cyl(0.22, 3, 5, 0.12).translate(0, 1.5, 0), "#c9b8a0"); for (const [x, y, z, r] of [[0, 3.9, 0, 2], [1.1, 2.7, 0.4, 1.4], [-1, 2.9, -0.5, 1.5], [0.1, 5.5, 0, 1.3]]) ball(tree, r, x, y, z, "#ffffff", 1.15, 1);
-    const belt = []; for (const [ax, ay, bx, by] of [[-150, 60, -60, 175], [70, 170, 190, 60], [-190, -90, -120, -170], [120, -150, 205, -60]]) for (let i = 0; i < 34; i++) for (let k = 0; k < 2; k++) belt.push([ax + (bx - ax) * i / 34 + rnd() * 4 + k * 6, ay + (by - ay) * i / 34 + rnd() * 4 - k * 5]);
+    for (const [ax, ay, bx, by] of [[-150, 60, -60, 175], [70, 170, 190, 60], [-190, -90, -120, -170], [120, -150, 205, -60]]) for (let i = 0; i < 34; i++) for (let k = 0; k < 2; k++) belt.push([ax + (bx - ax) * i / 34 + rnd() * 4 + k * 6, ay + (by - ay) * i / 34 + rnd() * 4 - k * 5]);
     spread(geom(tree), belt, ["#4f6b35", "#5d7a3c", "#456030"], 0.9, 1.5).castShadow = false;
   }
 
   // ---------- Дом, деревья, забор ----------
+  const peaks = belt.filter((_, i) => i % 6 === 0).map(p => P(p, 6)); // верхушки: по ним надпись на небе решает, где встать
   {
-    const H = F.house, g = new THREE.Group(); g.position.copy(P(mix(H[0], H[2], 0.5), 0)); g.rotation.y = uAng; groups.land.add(g);
+    const H = F.house, g = new THREE.Group(); g.position.copy(P(mix(H[0], H[2], 0.5), 0)); g.rotation.y = uAng; groups.land.add(g); for (const z of [-4.6, 0, 4.6]) peaks.push(V(Math.sin(uAng) * z, 5.2, Math.cos(uAng) * z).add(g.position));
     add(g, Box(8.5, 0.5, 9.5), M.base, V(0, 0.1, 0)); add(g, Box(8.2, 2.9, 9.2), M.wall, V(0, 1.6, 0));
     const s = new THREE.Shape(); s.moveTo(-4.1, 0); s.lineTo(4.1, 0); s.lineTo(0, 2.1); s.closePath();
     add(g, new THREE.ExtrudeGeometry(s, { depth: 9.2, bevelEnabled: false }).translate(0, 0, -4.6), M.wall, V(0, 3.05, 0));
@@ -241,7 +243,7 @@ window.buildFarm = function (THREE, F) {
     const blob = (r, x, y, z) => { const b = new THREE.IcosahedronGeometry(r, 4), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)), n = 1 + 0.16 * Math.sin(v.x * 5 + x * 3) * Math.cos(v.y * 6 + z) + 0.08 * Math.sin(v.z * 11 + v.x * 9); p.setXYZ(i, v.x * n + x, v.y * n * 0.86 + y, v.z * n + z); const m = V(v.x + 0.3 * r * Math.sin(v.y * 9 + v.z * 7), v.y * 1.1, v.z + 0.3 * r * Math.cos(v.x * 9)).normalize(); b.attributes.normal.setXYZ(i, m.x, m.y, m.z); } return b; };
     const tree = mat("#ffffff", { vertexColors: true, roughness: 0.95 }), cs = [C("#38622c"), C("#7fae4d")], q = C();
     for (const [u, v, k] of [[0.8, -6.6, 1], [5.4, -7.1, 0.85], [-1.2, -10.2, 1.1], [23, 13, 1.2], [21, 17.5, 1]]) {
-      const p = P(at(u, v)); add(groups.land, Cyl(0.17 * k, 2.6 * k, 8, 0.09 * k), M.bark, p.clone().add(V(0, 1.3 * k, 0)));
+      const p = P(at(u, v)); peaks.push(p.clone().add(V(0, 5.1 * k, 0))); add(groups.land, Cyl(0.17 * k, 2.6 * k, 8, 0.09 * k), M.bark, p.clone().add(V(0, 1.3 * k, 0)));
       for (const [x, y, z, r] of [[0, 3.6, 0, 1.4], [1.05, 2.9, 0.5, 0.95], [-1.05, 3, -0.6, 1], [0.1, 4.8, 0.2, 0.95], [-0.3, 2.9, 1.1, 0.85], [0.35, 3.3, -1.2, 0.8], [0.9, 4, -0.4, 0.75], [-0.8, 4.2, 0.5, 0.8], [0.6, 3.8, 1, 0.7]]) { const b = blob(r, x, y, z), a = b.attributes.position, c = []; for (let i = 0; i < a.count; i++) { q.copy(cs[0]).lerp(cs[1], ease((a.getY(i) - 2) / 3.6) * 0.75 + 0.12 + 0.12 * Math.sin(a.getX(i) * 13 + a.getY(i) * 17) * Math.cos(a.getZ(i) * 15)); c.push(q.r, q.g, q.b); } b.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); add(groups.land, b, tree, p).scale.setScalar(k); }
     }
   }
@@ -285,8 +287,8 @@ window.buildFarm = function (THREE, F) {
       }
       beds.push({ name: b.name, zone: b.zone, crop: b.sim, p: P(b.c, k === "tomato" || k === "cucumber" ? 2.15 : 0.9) });
     }
-    stage = 6; for (const [a, b, z] of F.mini.lines) line(rows, [P(a, 0.205), P(b, 0.205)], 0.011, "g" + (z - 1), { flat: 1 });
-    for (let z = 0; z < 3; z++) { const L = gl(z); line(gg, [P(L[0][0], 0.2), P(L[2][0], 0.2)], 0.022, "g" + z); }
+    stage = 6; for (const [a, b, z] of F.mini.lines) line(rows, [P(a, 0.205), P(b, 0.205)], 0.011, "g" + (z - 1), { flat: 1, from: LATER });
+    for (let z = 0; z < 3; z++) { const L = gl(z); line(gg, [P(L[0][0], 0.2), P(L[2][0], 0.2)], 0.022, "g" + z, { from: LATER - 2 }); }
   }
   // Дуги над зоной 1. Саму плёнку двигает life.js: ей нужны дуга и концы туннеля
   stage = 7;
@@ -311,7 +313,7 @@ window.buildFarm = function (THREE, F) {
         for (let i = 0; i <= n; i++) { const c = mix(a, b, i / n), e = i === 0 || i === n ? 0.25 : 1; prof.forEach(([x, y], j) => { const w = (rnd() - 0.5) * 0.035, p = [c[0] + sx * (x + w), c[1] + sy * (x + w)], v = P(p, y * e + (rnd() - 0.5) * 0.022); pos.push(v.x, v.y, v.z); uv.push(i * L / n / 1.3, x * 1.2 + j * 0.02); dr.push(i * L / n, x * 1.25); }); }
         const q = prof.length; for (let i = 0; i < n; i++) for (let j = 0; j < q - 1; j++) { const k = i0 + i * q + j; idx.push(k, k + 1, k + q, k + 1, k + q + 1, k + q); }
         const m = Math.floor(L / F.field.in_row) + 1; for (let i = 0; i < m; i++) { const c = mix(a, b, i * F.field.in_row / L); spots.push({ p: P([c[0] + (rnd() - 0.5) * 0.05, c[1] + (rnd() - 0.5) * 0.05], 0.17) }); }
-        line(gf, [P(a, 0.214), P(b, 0.214)], 0.012, "f" + z, { flat: 1, fine: 3 });
+        line(gf, [P(a, 0.214), P(b, 0.214)], 0.012, "f" + z, { flat: 1, fine: 3, from: LATER });
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("drip", new THREE.Float32BufferAttribute(dr, 2)); g.setIndex(idx); g.computeVertexNormals();
       if (g.attributes.normal.getY(3) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
@@ -388,7 +390,7 @@ window.buildFarm = function (THREE, F) {
     add(nb, Cyl(0.035, 0.1, 12, 0.014), M.orange, V(-0.72, 0.3, -0.16), { rx: Math.PI / 2 }); add(nb, Cyl(0.035, 0.1, 12, 0.014), M.orange, V(-0.72, 0.3, -0.26), { rx: -Math.PI / 2 }); add(nb, Cyl(0.13, 0.3, 20), M.white, V(-1.02, 0.15, -0.2)); add(nb, Cyl(0.05, 0.05, 14), M.blue, V(-1.02, 0.33, -0.2)); beam(nb, V(-1.02, 0.33, -0.2), V(-0.72, 0.3, -0.21), 0.012, 0.012, M.net, { flat: 1 });
     needles.push(gauge(nb, 0.6, 0.18, 0, 0));
     for (const f of F.feeders) line(gf, [P(f.pts[0], 0.05), P(f.pts[1], 0.05)], 0.02, "f" + (f.zone - 1)), line(gf, [P(f.head[0], 0.05), P(f.head[1], 0.05)], 0.02, "f" + (f.zone - 1));
-    stage = 4; for (const [a, , z] of R) line(gf, [P([a[0] - U[0] * 0.45, a[1] - U[1] * 0.45], 0.06), P(a, 0.21)], 0.009, "f" + (z - 1), { flat: 1, fine: 2 });
+    stage = 4; for (const [a, , z] of R) line(gf, [P([a[0] - U[0] * 0.45, a[1] - U[1] * 0.45], 0.06), P(a, 0.21)], 0.009, "f" + (z - 1), { flat: 1, fine: 2, from: LATER - 1 });
   }
   // Датчики почвы: 3 в огороде, 2 в поле
   stage = 7; const probes = [], probe = (g, p) => { const b = P(p, 0.2); add(g, Box(0.07, 0.42, 0.05), M.white, b.clone().add(V(0, 0.2, 0))); add(g, Cyl(0.03, 0.03, 10), M.blue, b.clone().add(V(0, 0.42, 0))); probes.push(b.add(V(0, 0.5, 0))); };
@@ -434,10 +436,22 @@ window.buildFarm = function (THREE, F) {
   }
   function heatSize(c, sc, d) { const f = heat(sc, c.crop, d), b = crops.find(x => x.crop === c.crop && !x.ripe && !x.bloom), from = b.from || 0; return b.small + (1 - b.small) * ease((f - from) / (0.58 - from)); }
 
-  function setStage(k) { built = k; root.traverse(x => { if (x.isMesh && x.userData.stage !== undefined && !crops.some(c => c.x === x && !c.fixed)) x.visible = x.userData.stage <= k; }); for (const c of crops) if (!c.fixed) c.last = -9; }
+  // Сборка: x от 0 до 9, слой номер s встаёт на место, пока x идёт от s до s + 1.
+  // Тяжёлое опускается сверху, гребни, грядки и дуги поднимаются из земли, шланги и лента разматываются
+  const from = [0, 9, 7, -0.42, 0, 9, -0.46, -2.3, 0], lines = { well: [1, 4], hose: [2, 17], tank: [5, 22], pump: [5, 6], f: [2, 26, 4, 28], g: [5, 14, 6, 28] };
+  const fall = t => t < 0.72 ? 1 - Math.pow(t / 0.72, 2) : 0.16 * ((t - 0.72) / 0.28) * (1 - (t - 0.72) / 0.28), lim = t => Math.max(0, Math.min(1, t));
+  let parts = null, asm = -1;
+  function assemble(x) {
+    if (Math.abs(x - asm) < 0.001) return false; asm = x;
+    if (!parts) { parts = []; root.traverse(m => { if (m.isMesh && m.userData.stage !== undefined && !crops.some(c => c.x === m)) { m.userData.y = m.userData.y === undefined ? m.position.y : m.userData.y; parts.push(m); } }); }
+    for (const m of parts) { const s = m.userData.stage, t = lim(x - s), y = from[s] || 0; m.visible = s < 0 || t > 0; m.position.y = m.userData.y + (s < 0 || t >= 1 ? 0 : y > 0 ? y * fall(t) : y * (1 - ease(t))); }
+    for (const k in flowM) { const [s, L, s2, L2] = lines[k] || lines[k[0]]; flowM[k].userData.cut.value = s2 && x >= s2 ? (x >= s2 + 1 ? 1e6 : LATER - 2 + L2 * ease(x - s2)) : x >= s + 1 && !s2 ? 1e6 : L * ease(lim(x - s)); }
+    const b = Math.floor(x); if (b !== built) { built = b; for (const c of crops) if (!c.fixed) c.last = -9; } return true;
+  }
+  const setStage = k => assemble(k + 1);
   // Сотни мелких деталей склеиваются в десятки: телефону так намного легче. Для GLB не вызывается
   function merge() {
-    root.updateMatrixWorld(true); tankWater.concat(needles).forEach(x => { x.userData.live = 1; });
+    parts = null; root.updateMatrixWorld(true); tankWater.concat(needles).forEach(x => { x.userData.live = 1; });
     for (const box of [groups.far, groups.land, groups.garden, groups.field, groups.pump, rows]) {
       const inv = box.matrixWorld.clone().invert(), bins = new Map(), walk = o => { for (const c of o.children) { if (c === rows && box !== rows) continue; if (c.isMesh && !c.isInstancedMesh && !c.userData.live) { const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(), k = [c.material.uuid, c.userData.stage, c.castShadow, c.renderOrder, Object.keys(g.attributes).sort()].join(); g.applyMatrix4(inv.clone().multiply(c.matrixWorld)); if (!bins.has(k)) bins.set(k, []); bins.get(k).push([c, g]); } walk(c); } };
       walk(box);
@@ -454,9 +468,9 @@ window.buildFarm = function (THREE, F) {
   // Место под ящики с урожаем и разрез гребня: у нижнего правого угла огорода, перед полем
   const crate = at(F.mini.len + 1.9, -5.2);
   return {
-    root, groups, rows, h, P, at, loc, setDay, setStage, merge, heat, goneDay, leafM, link, tunnel, tankWater, needles, uAng, M,
+    root, groups, rows, h, P, at, loc, setDay, setStage, assemble, merge, heat, goneDay, leafM, link, tunnel, tankWater, needles, uAng, M,
     u: { t: uT, wind: uWind, rain: uRain }, flow: flowM, soil: { field: fieldM, ridge: ridgeM, bed: bedM }, tex: T, bag, ball, leaf, geom, solid,
-    crate, forms,
+    crate, forms, peaks,
     anchors: { beds, zones: zoneP, tank: P(mix(t0, t1, 0.5), 1.7), well: P(F.well, 1.75), pump: P(F.node_a, 1.95), nodeB: P(F.node_b, 0.8), shield: P(at(15.1, 7), 2.05), hose: P(mix(F.hose[0], F.hose[1], 0.45), 0.35), probes, tunnel: tunnel.pos(0.5, 0.5).add(V(0, 0.35, 0)) },
     focus: { all: [V(0.5, -1, -13), 60], garden: [P(mc, 0.3), 26], field: [V(0, h(0, 0), 0.5), 40], pump: [P(mix(F.node_a, mix(t0, t1, 0.5), 0.55), 0.7), 6.4], well: [P(mix(F.well, F.node_w, 0.35), 0.8), 5.4] },
   };

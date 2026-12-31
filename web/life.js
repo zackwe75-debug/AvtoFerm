@@ -7,7 +7,7 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), C = c => new THREE.Color(c), RAD = Math.PI / 180, W = F.water;
   const cl = (x, a, b) => Math.max(a, Math.min(b, x)), ease = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
   const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-  const N = F.sim.scenes[0].t.length, LPM = Math.max(...W.flow.slice(3)) / 60;
+  const N = F.sim.scenes[0].t.length;
   let sc = 0, start = 6, S = F.sim.scenes[0];
 
   // ---------- Погода и расписание в любой момент ----------
@@ -18,11 +18,11 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const raining = T => { const r = shower(D(T)), t = (T - Math.floor(T)) * 24; return r && t > r[0] && t < r[1] ? cl(r[2] / (r[1] - r[0]) / 4, 0.2, 1) * ease(Math.min(t - r[0], r[1] - t) * 4) : 0; };
   // Зоны 0-2 огород, 3-6 картофель, 7 баки: [начало, конец] в часах
   const plan = d => {
-    const out = [], p = S.pot[d] / 100, g = S.gar[d] / 1000; let t = start;
-    for (let z = 3; z < 7; z++) { const m = W.minutes[z] * p / W.peak_pot; out[z] = m > 1 ? [t, t += m / 60] : null; }
+    const out = [], p = S.pot[d] / 100, g = S.gar[d] / 1000, GAP = 1 / 60; let t = start; // насос между зонами минуту стоит
+    for (let z = 3; z < 7; z++) { const m = W.minutes[z] * p / W.peak_pot; out[z] = m > 1 ? [t, t += m / 60] : null; t += GAP; }
     t = Math.max(19, t);
-    for (let z = 0; z < 3; z++) { const m = W.minutes[z] * g / W.peak_gar; out[z] = m > 1 ? [t, t += m / 60] : null; }
-    out[7] = g > 0.01 ? [t + 0.05, t + 0.05 + g * 1000 / LPM / 60] : null; return out;
+    for (let z = 0; z < 3; z++) { const m = W.minutes[z] * g / W.peak_gar; out[z] = m > 1 ? [t, t += m / 60] : null; t += GAP; }
+    out[7] = g > 0.01 ? [t, t + g * 1000 / 20 / 60] : null; return out;
   };
   // Сколько литров каждой капельницы ещё держится в земле у поверхности
   const held = (z, T) => { let q = 0; const d = D(T), t = (T - Math.floor(T)) * 24; for (let i = 0; i < 5 && d - i >= 0; i++) { const r = plan(d - i)[z]; if (!r) continue; const now = t + 24 * i, a = cl(now - r[0], 0, r[1] - r[0]); if (a <= 0) continue; q += 1.38 * a * Math.exp(-Math.max(0, now - r[1]) / 20); } return q; };
@@ -32,32 +32,33 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const sunAt = (d, hr) => { const dec = 23.44 * Math.sin((d + 105 - 81) / 365 * 2 * Math.PI) * RAD, lat = 50 * RAD, H = (hr - 12.13) * 15 * RAD, e = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H)), az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) + Math.PI, t = F.north * RAD + az; return { e: e / RAD, v: V(Math.sin(t) * Math.cos(e), Math.sin(e), -Math.cos(t) * Math.cos(e)) }; };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(460, 40, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uSun: { value: V(0, 1, 0) }, uTop: { value: C("#3f87cf") }, uHor: { value: C("#cfe6f2") }, uSunC: { value: C("#fff") }, uClA: { value: C("#aab4bf") }, uClB: { value: C("#fff") }, uNight: { value: 0 }, uCloud: { value: 0.2 }, uT: { value: 0 } },
-    vertexShader: "varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 vP;uniform vec3 uSun,uTop,uHor,uSunC,uClA,uClB;uniform float uNight,uCloud,uT;
+    uniforms: { uSun: { value: V(0, 1, 0) }, uTop: { value: C("#3f87cf") }, uHor: { value: C("#cfe6f2") }, uSunC: { value: C("#fff") }, uClA: { value: C("#aab4bf") }, uClB: { value: C("#fff") }, uNight: { value: 0 }, uCloud: { value: 0.2 }, uT: { value: 0 }, uText: { value: null }, uTextK: { value: 0 }, uBox: { value: new THREE.Vector4(-1, 0, 1, 1) } },
+    vertexShader: "varying vec3 vP;varying vec4 vC;void main(){vP=position;gl_Position=vC=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec3 vP;varying vec4 vC;uniform vec3 uSun,uTop,uHor,uSunC,uClA,uClB;uniform float uNight,uCloud,uT,uTextK;uniform sampler2D uText;uniform vec4 uBox;
       float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
       float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.03+17.;a*=.5;}return s;}
       void main(){vec3 d=normalize(vP);float y=max(d.y,0.),s=max(dot(d,uSun),0.);
-        vec3 c=mix(uHor,uTop,pow(min(1.,y*1.5),.6));
-        c+=uSunC*(pow(s,1400.)*9.+pow(s,90.)*.4+pow(s,7.)*.17)*(1.-uCloud*.85);
+        vec3 c=mix(uHor,uTop,pow(min(1.,y*2.2),.55));
+        c+=uSunC*(pow(s,1400.)*9.+pow(s,90.)*.35+pow(s,7.)*.12)*(1.-uCloud*.85);
         if(uNight>.02){vec2 q=d.xz/(d.y+.35)*70.,g=floor(q);float r=h1(g);vec2 f=fract(q)-.5;c+=uNight*step(.965,r)*smoothstep(.22,.0,length(f))*(.4+r*8.-7.6)*3.*smoothstep(.03,.25,y);}
+        // Дата написана прямо на небе: сопки, деревья и часть облаков проходят перед буквами
+        float ink=0.;if(uTextK>.0){vec2 q=(vC.xy/vC.w-uBox.xy)/(uBox.zw-uBox.xy);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)ink=texture2D(uText,q).a*uTextK;c=mix(c,vec3(1.),ink);}
         if(y>.01){vec2 q=d.xz/(d.y+.16)*1.25+vec2(uT*.008,uT*.003);float n=fbm(q),m=fbm(q+uSun.xz*.16+.02),k=smoothstep(.66-.5*uCloud,.86-.42*uCloud,n);
-          c=mix(c,mix(uClA,uClB,clamp(.62+(n-m)*3.4,0.,1.)),k*smoothstep(.01,.17,y)*.94);}
-        gl_FragColor=vec4(c,1.);
-        #include <tonemapping_fragment>
+          c=mix(c,mix(uClA,uClB,clamp(.62+(n-m)*3.4,0.,1.)),k*smoothstep(.01,.17,y)*(.94-.66*ink));}
+        gl_FragColor=vec4(min(c,vec3(1.)),1.);
         #include <encodings_fragment>
       }`,
   }));
   sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   const hemi = new THREE.HemisphereLight("#dff0ff", "#9a7c55", 0.8), sun = new THREE.DirectionalLight("#fff0d2", 2), amb = new THREE.AmbientLight("#8ea4d8", 0);
   sun.castShadow = true; sun.shadow.bias = -0.0004; scene.add(hemi, sun, sun.target, amb);
-  scene.fog = new THREE.Fog("#cfe6f2", 90, 420);
+  scene.fog = new THREE.Fog("#cfe6f2", 110, 640);
   const mixC = (o, list, x) => { let i = 0; while (i < list.length - 2 && x > list[i + 1][0]) i++; const [a, p] = list[i], [b, q] = list[i + 1]; return o.set(p).lerp(tmpC.set(q), cl((x - a) / (b - a), 0, 1)); }, tmpC = C(), g1 = C();
   const light = (d, hr, cloud) => {
     const s = sunAt(d, hr), e = s.e, u = sky.material.uniforms, day = ease((e + 5) / 14);
-    mixC(u.uTop.value, [[-14, "#050a1f"], [-5, "#16264f"], [3, "#4a71ad"], [18, "#3b83cc"], [50, "#2f78c6"]], e).lerp(g1.set("#7d8a98").multiplyScalar(0.15 + 0.85 * day), cloud * 0.75);
-    mixC(u.uHor.value, [[-14, "#0d1533"], [-6, "#3a3a5e"], [-1, "#d98a5e"], [5, "#f5c48f"], [16, "#dfeaf0"], [50, "#cfe5f3"]], e).lerp(g1.set("#aeb7bf").multiplyScalar(0.15 + 0.85 * day), cloud * 0.7);
+    mixC(u.uTop.value, [[-14, "#050a1f"], [-5, "#16264f"], [3, "#3d6cb8"], [18, "#1673d8"], [50, "#0a66d6"]], e).lerp(g1.set("#7d8a98").multiplyScalar(0.15 + 0.85 * day), cloud * 0.75);
+    mixC(u.uHor.value, [[-14, "#0d1533"], [-6, "#3a3a5e"], [-1, "#d98a5e"], [5, "#f5c48f"], [16, "#b7dcf4"], [50, "#a3d6f8"]], e).lerp(g1.set("#aeb7bf").multiplyScalar(0.15 + 0.85 * day), cloud * 0.7);
     mixC(u.uSunC.value, [[-4, "#5a2410"], [2, "#ff8a3c"], [12, "#ffd9a0"], [30, "#fff3dd"]], e);
     u.uClB.value.copy(u.uHor.value).lerp(g1.set("#ffffff"), 0.75 * ease((e - 2) / 20)).multiplyScalar(1 - 0.32 * cloud); u.uClA.value.copy(u.uClB.value).multiplyScalar(0.62).lerp(u.uTop.value, 0.22);
     u.uSun.value.copy(s.v); u.uNight.value = (1 - ease((e + 12) / 10)) * (1 - cloud); u.uCloud.value = cloud;
@@ -202,8 +203,8 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const now = { sun: V(0.3, 0.8, 0.2).normalize(), zone: -1 };
   const gaugeRot = [0, 0, 0]; let jet = 0, cloudS = 0.2;
   // fast: дни летят, света держим полдень. dt - секунды экрана
-  const frame = (T, dt, fast, view, target) => {
-    const d = D(T), hr = fast ? 10.5 : (T - Math.floor(T)) * 24, p = plan(d), mm = S.rain[d] / 10; farm.u.t.value += dt;
+  const frame = (T, dt, fast, view, target, noon) => {
+    const d = D(T), hr = fast ? noon || 10.5 : (T - Math.floor(T)) * 24, p = plan(d), mm = S.rain[d] / 10; farm.u.t.value += dt;
     let zone = -1, on = {}, fill = false;
     if (fast) { for (let z = 0; z < 7; z++) if (p[z]) on[z] = 1; fill = !!p[7]; } else for (let z = 0; z < 8; z++) if (p[z] && hr >= p[z][0] && hr < p[z][1]) { if (z === 7) fill = true; else { on[z] = 1; zone = z; } }
     const wet = fast ? (mm > 1.5 ? cl(mm / 9, 0.25, 1) : 0) : raining(T), cloud = fast ? cl(0.12 + mm / 9 + 0.25 * hash(d), 0, 1) : (() => { const r = shower(d), b = 0.1 + 0.3 * hash(d + 5); return r ? Math.max(b, 0.95 * ease((hr - r[0] + 2.2) / 2) * ease((r[1] + 2 - hr) / 2)) : b; })();
@@ -232,7 +233,7 @@ window.liveFarm = function (THREE, F, farm, scene) {
     return now;
   };
   crate.visible = true;
-  return { frame, now, aim, plan, radius, held, temp, shower, share, cut, crate, bodiesReset() { awake = 60; }, setScene(i) { sc = i; S = F.sim.scenes[i]; awake = 60; }, setStart(h) { start = h; }, N, sunAt, film,
+  return { frame, now, aim, sky: sky.material.uniforms, plan, radius, held, temp, shower, share, cut, crate, bodiesReset() { awake = 60; }, setScene(i) { sc = i; S = F.sim.scenes[i]; awake = 60; }, setStart(h) { start = h; }, N, sunAt, film,
     focus: { cut: [farm.P(cp, 0.62), 2.6], crop: [farm.P(farm.crate, 0.35), 4.2] },
     anchors: { potato: () => crate.localToWorld(V(cx(0), 1.0, 0)), veg: () => crate.localToWorld(V(cx(1), 1.0, 0)), cutTube: () => cut.localToWorld(V(-0.305, 0.27, 0.02)), cutTuber: () => cut.localToWorld(V(0.375, -0.02, 0.02)), cutWet: () => cut.localToWorld(V(-0.52, 0.02, 0.02)), cutLow: () => cut.localToWorld(V(0.05, -0.42, 0.02)) } };
 };

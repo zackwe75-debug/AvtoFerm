@@ -1,13 +1,14 @@
 # Прогон логики полива на компьютере, без платы и воды:
 #   firmware/test.sh
-# Время сжато. Четыре независимые части (PART=1..4) идут одновременно, меньше минуты.
+# Время сжато. Пять независимых частей (PART=1..5) идут одновременно, меньше минуты.
 # Код выхода 0 - все проверки прошли.
 
 substitutions:
   sec_per_min: "0.07f"       # 25 мин -> 2 с, 82 мин -> 6 с
   fill_max_min: "150"        # -> 10 с
-  fill_min_lpm: "3.0"
+  fill_min_lpm: "10.0"
   flow_grace_s: "3"
+  burst_grace_s: "5"
   pump_delay: 1s
   valve_gap: 2s
   settle_ms: "5500"
@@ -32,6 +33,7 @@ esphome:
           if (p != nullptr && p[0] == '2') id(part2).execute();
           else if (p != nullptr && p[0] == '3') id(part3).execute();
           else if (p != nullptr && p[0] == '4') id(part4).execute();
+          else if (p != nullptr && p[0] == '5') id(part5).execute();
           else id(part1).execute();
 
 host:
@@ -55,6 +57,7 @@ globals:
   - {id: dry_run, type: bool, initial_value: "false"}
   - {id: ran, type: int, initial_value: "0"}             # битовая маска отработавших зон
   - {id: film_both, type: bool, initial_value: "false"}
+  - {id: sent, type: int, initial_value: "0"}            # сообщений на телефон
 
 switch:
   - {platform: template, id: v1, optimistic: true}
@@ -106,6 +109,11 @@ interval:
           if (id(real_flow)) id(flow).publish_state(on && open ? q : 0);
 
 script:
+  - id: notify
+    parameters: {text: std::string}
+    then:
+      - lambda: id(sent)++;
+
   - id: check
     parameters: {ok: bool, what: std::string}
     mode: queued
@@ -125,7 +133,7 @@ script:
   - id: setup_inputs
     then:
       - lambda: |-
-          id(garden_day) = id(field_day) = id(fill_day) = -1; id(left) = 0;
+          id(garden_day) = id(field_day) = id(fill_day) = -1; id(left) = id(owed) = 0; id(booted) = true;
           id(film_temp).publish_state(20);
           id(tank_low).publish_state(true); id(tank_full).publish_state(true);
           id(air_temp).publish_state(20); id(tank_temp).publish_state(22);
@@ -207,7 +215,11 @@ script:
       - script.execute: finish
       - script.wait: finish
       - lambda: 'id(check)->execute(id(ran) == 0b10000000 && id(idle) && id(status).state.find("не наполнились") != std::string::npos, "поплавок не сработал: наполнение остановлено по времени");'
-
+      - lambda: 'id(tank_full).publish_state(true);'
+      - delay: 5s
+      - switch.turn_on: z8
+      - delay: 6s
+      - lambda: 'id(check)->execute(!id(well).state && !id(v8).state && !id(ctl).active_valve().has_value(), "клапан полных баков включили вручную: сам закрылся");'
       - script.execute: verdict
 
   # Расписание: полив только с 6 до 22, огород не ждёт поле, остаток переходит на завтра
@@ -297,6 +309,26 @@ script:
       - delay: 3s
       - script.execute: verdict
 
+  # Отключение света
+  - id: part5
+    then:
+      - lambda: 'id(m4).publish_state(15); id(m5).publish_state(15);'
+      # Посреди полива отключили свет: контроллер забыл всё, кроме сохранённого
+      - lambda: 'id(ran) = 0;'
+      - script.execute: {id: tick, hour: 6, day: 111}
+      - wait_until: {condition: {switch.is_on: v5}, timeout: 20s}
+      - delay: 1500ms
+      - lambda: 'id(job) = id(todo) = 0; id(cur) = -1; id(booted) = false; id(halt)->execute();'
+      - delay: 7s
+      - lambda: 'id(ran) = 0;'
+      - script.execute: {id: tick, hour: 8, day: 111}
+      - wait_until: {condition: {switch.is_on: well}, timeout: 5s}
+      - lambda: 'id(check)->execute(id(v5).state, "свет вернулся: поле продолжается с зоны, на которой встало");'
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute(id(ran) == 0b01110000 && id(owed) == 0, "полита только недостающая часть, маска " + to_string(id(ran)));'
+      - script.execute: verdict
+
   # Аварии
   - id: part3
     then:
@@ -304,29 +336,42 @@ script:
       - script.execute: {id: start_cycle, job_id: 2}
       - wait_until: {condition: {switch.is_on: well}, timeout: 5s}
       - lambda: 'id(real_flow) = false; id(flow).publish_state(60);'
-      - delay: 5s
-      - lambda: 'id(check)->execute(id(fault) && !id(well).state && !id(v4).state, "прорыв 60 л/мин: всё закрыто");'
+      - delay: 3500ms
+      - lambda: 'id(check)->execute(!id(fault) && id(well).state, "пустая лента заполняется: большой расход вначале не авария");'
+      - wait_until: {condition: {switch.is_off: well}, timeout: 5s}
       - lambda: 'id(flow).publish_state(0);'
-      - script.execute: {id: start_cycle, job_id: 1}
-      - delay: 3s
-      - lambda: 'id(check)->execute(!id(well).state && !id(booster).state, "пока авария не сброшена, полив запрещён");'
+      - delay: 2s
+      - lambda: 'id(check)->execute(id(fault) == 2 && !id(well).state && !id(v4).state && id(sent) == 1, "прорыв 60 л/мин: поле закрыто, сообщение отправлено");'
       - delay: 6s
-      - button.press: reset_alarm
       - script.execute: {id: start_cycle, job_id: 2}
-      - delay: 9s
-      - lambda: 'id(check)->execute(id(fault) && !id(well).state, "насос крутит, воды нет: авария и стоп");'
+      - delay: 3s
+      - lambda: 'id(check)->execute(!id(well).state && id(job) == 0, "пока авария не сброшена, поле не поливается");'
+      # Авария на поле не мешает огороду
+      - lambda: 'id(real_flow) = true; id(m1).publish_state(10); id(ran) = 0;'
+      - script.execute: {id: start_cycle, job_id: 1}
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute((id(ran) & 1) && id(fault) == 2, "авария на поле, а огород полит, маска " + to_string(id(ran)));'
+      # Назавтра линия пробует сама
+      - lambda: 'id(ran) = 0; id(m1).publish_state(40); id(fault_day) = 200;'
+      - delay: 5s
+      - script.execute: {id: tick, hour: 7, day: 201}
+      - wait_until: {condition: {switch.is_on: well}, timeout: 5s}
+      - lambda: 'id(check)->execute(id(well).state && !id(fault), "на другой день поле пробует ещё раз без кнопки");'
+      - lambda: 'id(real_flow) = false; id(flow).publish_state(0);'
+      - delay: 6s
+      - lambda: 'id(check)->execute(id(fault) == 2 && !id(well).state, "насос крутит, воды нет: авария и стоп");'
 
       - delay: 6s
-      - button.press: reset_alarm
       - script.execute: {id: start_cycle, job_id: 3}
       - delay: 9s
-      - lambda: 'id(check)->execute(id(fault) && !id(well).state, "скважина не качает в баки: авария и стоп");'
+      - lambda: 'id(check)->execute(id(fault) == 6 && !id(well).state, "скважина не качает в баки: авария и стоп");'
 
       - delay: 6s
       - button.press: reset_alarm
       - lambda: 'id(flow).publish_state(8);'
       - delay: 5s
-      - lambda: 'id(check)->execute(id(fault), "течь при выключенных насосах замечена");'
+      - lambda: 'id(check)->execute(id(fault) == 8, "течь при выключенных насосах замечена");'
       - script.execute: verdict
 
   - id: verdict

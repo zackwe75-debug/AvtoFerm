@@ -7,13 +7,14 @@
 substitutions:
   timezone: "<+05>-5"        # UTC+5. Для UTC+6 написать "<+06>-6"
   fill_max_min: "150"        # баки не наполнились за это время: стоп
-  fill_min_lpm: "3.0"        # меньше при наполнении баков - значит, скважина не качает
+  fill_min_lpm: "10.0"       # кран на линии баков прикрыт до 20 л/мин; вдвое меньше - скважина не успевает
   sec_per_min: "60.0f"
-  flow_grace_s: "60"
+  flow_grace_s: "60"         # столько терпим малый расход: насухую насос не работает
+  burst_grace_s: "180"       # столько терпим большой: пустая лента в начале полива заполняется до 90 секунд
   pump_delay: 2s             # пауза между клапаном и насосом
-  valve_gap: 4s              # пауза между зонами, насос на ней выключен
-  settle_ms: "10000"         # 2 × pump_delay + valve_gap + запас
-  film_move_time: 240s       # с запасом: мотор плёнки сам встаёт на концевике
+  valve_gap: 60s             # пауза между зонами. Насос на ней выключен: вода в трубе должна встать, иначе пуск рвёт вал
+  settle_ms: "70000"         # 2 × pump_delay + valve_gap + запас
+  film_move_time: 420s       # с запасом: мотор плёнки сам встаёт на концевике
   # Импульсов на литр у датчика протока. У каждой модели своё число: см. docs/montazh.md, калибровка
   flow_pulses_per_litre: "288.0"
   # Скорость одна на весь кабель. Датчики почвы часто приходят на 4800, их перевести на 9600: датчик под плёнкой медленнее не умеет
@@ -21,6 +22,7 @@ substitutions:
   soil_reg_moisture: "0x0000"
   soil_reg_temp: "0x0001"
   soil_reg_ec: "0x0002"
+  alert_url: !secret alert_url   # куда слать аварии; пусто - никуда
 
 packages:
   zones: !include zones.yaml
@@ -89,6 +91,23 @@ time:
               if (now.hour == 0 && now.minute == 0) id(litres_today) = 0;
               id(tick)->execute(now.hour, now.day_of_year);
               id(film_tick)->execute(now.hour);
+
+# Сообщение об аварии на телефон, см. docs/montazh.md
+script:
+  - id: notify
+    mode: queued
+    max_runs: 3
+    parameters: {text: std::string}
+    then:
+      - if:
+          condition:
+            and:
+              - wifi.connected:
+              - lambda: return sizeof("${alert_url}") > 9;
+          then:
+            - http_request.post:
+                url: !lambda return "${alert_url}";
+                body: !lambda return text;
 
 # Прогноз на сегодня: дождь и самая холодная ночь. Адрес с координатами - в secrets.yaml
 http_request:
