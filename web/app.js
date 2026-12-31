@@ -14,29 +14,48 @@
     [n(F.field.rows.length), `рядов через ${F.field.row * 100} см, длина ${n(F.field.row_len[0], 1)}–${n(F.field.row_len[1], 1)} м`],
     [n(F.field.plants), "кустов, 30 см в ряду"],
     [`${n(Math.ceil(F.field.seed_kg / 10) * 10)} кг`, "семенных клубней по 60 г"],
-    [`${n(F.field.harvest_t[0], 1)}–${n(F.field.harvest_t[1], 1)} т`, "ожидаемый урожай, 550–900 г с куста"],
+    [`${n(F.field.harvest_t[0], 1)}–${n(F.field.harvest_t[1], 1)} т`, "урожай на пресной воде, 550–900 г с куста"],
     [`${n(W.peak_pot, 1)} м³`, "воды в самый жаркий день"]])}</div>
   <div><h2>Мини-ферма</h2>${fig([
     [F.mini.beds.length, `грядок ${n(F.mini.bed[0], 1)} × ${n(F.mini.bed[1], 1)} м, проходы ${70} см`],
     [`${n(F.mini.bed_m2)} м²`, "под растениями"],
     ["11", "культур, томат на двух грядках"],
-    [`≈ ${n(Math.round(kg / 10) * 10)} кг`, "овощей за сезон при хорошем уходе"],
+    [`≈ ${n(Math.round(kg / 10) * 10)} кг`, "овощей за сезон, если вода пресная"],
     [`${n(W.peak_gar, 1)} м³`, "воды в самый жаркий день"]])}</div>`;
-  const lpm = Math.ceil(W.inflow * 1000 / 60);
-  $("needh").textContent = `Источник должен давать от ${lpm} литров в минуту`;
-  $("needp").textContent = `В июле обеим фермам нужно до ${n(W.peak, 1)} м³ в сутки, полив идёт около ${n(W.pump_h)} часов. Три бака по 1000 л сглаживают разницу, но без такого притока картофелю воды не хватит. За сезон уйдёт примерно ${n(Math.round((W.total[0] + W.total[1]) / 10) * 10)} м³. Проверка простая: ведро 10 л должно наполняться не дольше ${Math.floor(600 / lpm)} секунд, и так несколько часов подряд.`;
+  const lpm = Math.ceil(W.q * 1000 / 60), fieldMin = W.minutes.slice(3).reduce((a, b) => a + b, 0);
+  $("needh").textContent = `Скважина должна давать ${lpm} литров в минуту`;
+  $("needp").textContent = `Картофель пьёт прямо из скважины, ночью: в июле ${n(W.peak_pot, 1)} м³ за ${hm(fieldMin)}. Прохлада ему на пользу, поэтому греть эту воду не нужно. Огороду хватает ${n(W.peak_gar * 1000)} литров в день, их берём из баков, где вода нагрелась за день. Проверка простая: ведро 10 л должно наполняться не дольше ${Math.floor(600 / lpm)} секунд, и так несколько часов подряд. За сезон уйдёт около ${n(Math.round((W.total[0] + W.total[1]) / 10) * 10)} м³.`;
+
+  // Урожай при солёной воде: порог и наклон Мааса-Граттана
+  const left = (t, ec) => Math.max(0, Math.min(1, 1 - t[1] / 100 * Math.max(0, W.ece * ec - t[0])));
+  const ecStore = { get() { try { return parseFloat(localStorage.getItem("ferma-ec")); } catch (e) { return NaN; } }, set(v) { try { localStorage.setItem("ferma-ec", v); } catch (e) { /* хранилище закрыто */ } } };
+  const cropsS = [{ name: "Картофель", salt: F.field.salt }, ...F.mini.beds.filter(b => b.name !== "Томат черри").map(b => ({ name: ({ "Томат ранний": "Томат", "Перец сладкий": "Перец", "Салат, укроп, кинза": "Салат, зелень" })[b.name] || b.name, salt: b.salt }))]
+    .sort((a, b) => left(b.salt, W.ec) - left(a.salt, W.ec) || b.salt[0] - a.salt[0]);
+  $("salt").innerHTML = cropsS.map(c => `<li><span>${esc(c.name)}</span><i></i><span></span></li>`).join("");
+  const showSalt = () => {
+    const ec = +$("ec").value, pot = left(F.field.salt, ec), t = F.field.harvest_t.map(x => x * pot);
+    $("ecout").textContent = `${n(ec, 1)} мСм/см, это ≈ ${n(ec * 0.64, 1)} г соли на литр`;
+    [...$("salt").children].forEach((li, i) => { const k = left(cropsS[i].salt, ec); li.children[1].style.width = k * 100 + "%"; li.children[2].textContent = `${Math.round(k * 100)}%`; });
+    const weak = cropsS.filter(c => left(c.salt, ec) < 0.7).map(c => c.name.toLowerCase());
+    $("saltsum").textContent = pot < 0.5
+      ? `Картофель даст ${n(t[0], 1)}–${n(t[1], 1)} т, меньше половины. На такой воде поле не окупится: её нужно разбавлять или искать другую.`
+      : `Картофель даст ${n(t[0], 1)}–${n(t[1], 1)} т. За лето вода принесёт на поле около ${n(Math.round(W.total[0] * ec * 0.064) * 10)} кг соли. ` + (weak.length ? `Больше 30% урожая потеряют: ${weak.join(", ")}. Их лучше поливать дождевой водой или не сажать.` : "Сажать можно все культуры.");
+  };
+  const ecSaved = ecStore.get(); $("ec").value = ecSaved >= 0.3 && ecSaved <= 6 ? ecSaved : W.ec;
+  $("ec").addEventListener("input", () => { ecStore.set($("ec").value); showSalt(); });
+  showSalt();
 
   const zt = ["Зона 1, у дома", "Зона 2, середина", "Зона 3, дальний забор"];
   $("zones").innerHTML = zt.map((t, z) => `<div><h3>${t}</h3><p class="mute">от улицы к полю, до ${Math.round(W.minutes[z])} мин в день</p><ul class="beds">${F.mini.beds.filter(b => b.zone === z + 1).map(b =>
     `<li><i style="background:${esc(b.color)}"></i><b>${esc(b.name)}</b><em>≈ ${b.kg} кг</em><span>${esc(b.sow[0].toUpperCase() + b.sow.slice(1))}. Рядов: ${b.rows}, шаг ${Math.round(b.step * 100)} см.</span></li>`).join("")}</ul></div>`).join("");
 
   $("flow").innerHTML = [
-    ["В 3:00 проверяет землю", "Пять датчиков влажности: три в огороде, два в поле. Зона суше порога встаёт в очередь, влажная пропускается."],
-    ["Считает минуты по месяцу", `В июле картофельная зона получает ${Math.round(W.minutes[3])} минут, в мае меньше половины. Норму можно менять с телефона.`],
-    ["Открывает клапан, потом насос", "Зоны идут по одной. Поэтому хватает маленького насоса и трубы 32 мм."],
-    ["Следит за баком", "Опустел – пауза, насос не сгорит всухую. Наполнился до половины – продолжает с того же места."],
-    ["Ловит прорывы и засоры", "Сравнивает расход с нормой зоны. Минуту не сходится – всё закрывает и пишет, в какой зоне беда."],
-    ["Не боится поломки датчика", "Датчик замолчал – зона поливается по норме, пока вы его не замените."],
+    ["В 19:00 поливает огород", "Маленький насос берёт воду из баков. Если она холоднее 16 °C, полив переносится на завтра, но не дольше чем на день."],
+    ["В 22:00 поливает картофель", `Глубинный насос подаёт воду сразу на поле, четыре зоны по очереди. В июле по ${Math.round(W.minutes[3])} минут, в мае втрое меньше.`],
+    ["Под утро доливает баки", "Вода стоит на солнце весь день и к вечеру готова. Бегать и открывать кран раз в два дня больше не нужно."],
+    ["Сначала проверяет землю", "Пять датчиков влажности: три в огороде, два в поле. Влажная зона пропускается. Замолчал датчик – зона поливается по норме."],
+    ["Следит за солью", "Те же датчики показывают солёность почвы. Растёт от недели к неделе – прибавьте запас воды на промывку."],
+    ["Ловит прорывы и засоры", "Сравнивает расход с нормой зоны. Минуту не сходится – выключает оба насоса и пишет, где беда."],
   ].map(x => `<li><b>${x[0]}</b><span class="mute">${x[1]}</span></li>`).join("");
 
   const store = { get() { try { return JSON.parse(localStorage.getItem("ferma-got") || "[]"); } catch (e) { return []; } }, set(v) { try { localStorage.setItem("ferma-got", JSON.stringify(v)); } catch (e) { /* хранилище закрыто */ } } };
@@ -64,18 +83,20 @@
   });
   $("steps").innerHTML = F.steps.map(s => `<li><span class="num">${esc(s.m)}</span><b>${esc(s.t)}</b><span class="mute">${esc(s.d)}</span></li>`).join("");
   $("check").innerHTML = [
-    ["Вода.", `Приток от ${lpm} л/мин и куда поставить три бака. Меньше воды – сажайте часть поля.`],
+    ["Подача скважины.", `Нужно ${lpm} л/мин. Если меньше, поле придётся делить на 8 зон: насос будет работать дольше.`],
+    ["Марка глубинного насоса.", "Вибрационный («Малыш», «Ручеёк») не рассчитан на шесть часов подряд. Нужен центробежный или винтовой."],
+    ["Место скважины и баков.", "На модели они стоят примерно. Баки должны быть на солнце, в сумме 2 м³."],
+    ["Паводок.", "Щит, насос и розетки ставьте выше отметки, до которой доходила вода. Трубы собирайте после паводка, оголовок скважины закройте герметично: иначе в неё попадёт грязная вода."],
     ["Свет.", "Есть ли 220 В у насосного узла и рабочее заземление."],
     ["Проход между участками.", `Между огородом и полем ${n(F.gap, 1)} м. Если это чужая земля или проезд, трубу и кабель нужно закопать в гильзе.`],
-    ["Уклон.", `По Google Earth от улицы до дальнего края поля перепад около ${n(F.z.street - F.z.far, 1)} м, вода идёт вниз. Точность у этих высот грубая, сверьте водяным уровнем.`],
-    ["Размеры рулеткой.", "Форма снята со спутника. Ошибка в полметра меняет крайние ряды и грядки."],
+    ["Размеры рулеткой.", `Форма снята со спутника. Ошибка в полметра меняет крайние ряды и грядки. Уклон к дальнему краю поля около ${n(F.z.drop, 1)} м тоже сверьте.`],
     ["Wi-Fi.", "Телефон должен видеть сеть у насоса. Нет сети – плата раздаёт свою."],
   ].map(x => `<li><b>${x[0]}</b> ${x[1]}</li>`).join("");
-  $("src").textContent = `Расчёт: испаряемость 4–7 мм в сутки по месяцам (допущение для жаркого сухого лета), коэффициенты картофеля 0,5 / 1,15 / 0,75 по ФАО-56, капельница 1,38 л/ч, насос ${n(W.q, 1)} м³/ч при напоре ${n(W.head)} м.`;
+  $("src").textContent = `Расчёт: испаряемость 3–5,6 мм в сутки по месяцам (допущение для степи Центрального Казахстана), коэффициенты картофеля 0,5 / 1,15 / 0,75 по ФАО-56, капельница 1,38 л/ч, на поле ${n(W.q, 1)} м³/ч при напоре ${n(W.head)} м на поверхности; к нему добавьте глубину до воды в скважине.`;
 
   // ---------- 3D ----------
-  const t0 = Date.parse("2027-04-01T00:00:00Z") / 864e5, slider = $("day");
-  slider.min = 0; slider.max = W.season.length - 1; slider.value = 91; // 1 июля
+  const t0 = Date.parse(W.season[0].d + "T00:00:00Z") / 864e5, slider = $("day");
+  slider.min = 0; slider.max = W.season.length - 1; slider.value = W.season.findIndex(r => r.d.endsWith("07-05"));
   const rowOf = () => W.season[+slider.value];
   const minutes = z => { const r = rowOf(); return z < 3 ? W.minutes[z] * r.gar / W.peak_gar : W.minutes[z] * r.pot / W.peak_pot; };
   const readout = () => {
@@ -83,8 +104,8 @@
     $("dayname").textContent = new Date(r.d + "T00:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
     const total = r.pot + r.gar;
     $("dayout").textContent = total ? `${n(total, 1)} м³ воды в сутки` : "полив не нужен";
-    const h = [0, 1, 2, 3, 4, 5, 6].reduce((s, z) => s + minutes(z), 0);
-    if (!playing) $("now").textContent = h ? `Насос работает ${hm(h)}: огород ${n(r.gar * 1000)} л, картофель ${n(r.pot * 1000)} л.` : "До посадки система стоит.";
+    const sum = z => z.reduce((s, i) => s + minutes(i), 0), g = sum([0, 1, 2]), p = sum([3, 4, 5, 6]);
+    if (!playing) $("now").textContent = total ? `Вечером огород: ${n(r.gar * 1000)} л из баков, ${hm(g)}. ` + (p ? `Ночью картофель: ${n(r.pot * 1000)} л из скважины, ${hm(p)}.` : "Картофель не поливается.") : "Полива нет.";
   };
   let playing = false, farm = null, draw = () => {};
 
@@ -112,13 +133,13 @@
     $("wait").remove(); box.prepend(R.domElement);
 
     // Подписи
-    const A = farm.anchors, short = { "Салат, укроп, кинза": "Салат, зелень", "Фасоль спаржевая": "Фасоль", "Перец сладкий": "Перец", "Томат ранний": "Томат", "Томат поздний": "Томат" };
+    const A = farm.anchors, short = { "Салат, укроп, кинза": "Салат, зелень", "Перец сладкий": "Перец", "Томат ранний": "Томат", "Томат черри": "Томат" };
     const tags = [
       ...A.beds.map(b => ({ v: ["garden"], t: short[b.name] || b.name, p: b.p, z: b.zone - 1 })),
       ...A.zones.map((p, i) => ({ v: ["field", "top"], t: `Картофель ${i + 1}`, p, z: 3 + i })),
       { v: ["all"], t: "Огород", p: A.beds[5].p }, { v: ["all"], t: "Картофель", p: A.zones[1].clone().lerp(A.zones[2], 0.5) },
-      { v: ["all", "garden", "top"], t: "Баки 3 × 1000 л", p: A.tank }, { v: ["all", "top"], t: "Насос и щит", p: A.pump }, { v: ["field"], t: "Клапаны поля", p: A.nodeB },
-      ...[["Насос", -0.2, 0.6, -0.62], ["Фильтр", 0.05, 0.3, -0.36], ["Удобрения", 0.05, 0.98, -0.12], ["Клапаны огорода", 0.2, 0.86, 0.55], ["Щит автоматики", -0.4, 1.74, 0.4], ["На поле", 0.42, 0.14, 1.06]].map(a => ({ v: ["pump"], t: a[0], p: A.pumpAt(a[1], a[2], a[3]) })),
+      { v: ["all", "garden", "top"], t: `Баки ${W.tank} × 1000 л`, p: A.tank }, { v: ["all", "top"], t: "Насос и щит", p: A.pump }, { v: ["all", "garden", "top"], t: "Скважина", p: A.well, below: 1 }, { v: ["field"], t: "Клапаны поля", p: A.nodeB },
+      ...[["Насос огорода", -0.2, 0.6, -0.62], ["Из скважины", 0.75, 0.3, 0.2], ["Клапан баков", -0.05, 0.82, 0.62], ["Фильтр", 0.05, 0.3, -0.36], ["Удобрения", 0.05, 0.98, -0.12], ["Клапаны огорода", 0.2, 0.86, 0.5], ["Щит автоматики", -0.4, 1.74, 0.4], ["На поле", 0.42, 0.14, 1.06]].map(a => ({ v: ["pump"], t: a[0], p: A.pumpAt(a[1], a[2], a[3]) })),
     ].map(o => { o.el = document.createElement("div"); o.el.className = "tag"; o.el.textContent = o.t; box.append(o.el); return o; });
 
     let view = "all", zone = -1, queued = false, anim = null;
@@ -135,7 +156,7 @@
         let on = o.v.includes(view); q.copy(o.p).project(cam);
         const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; o.w = o.w || o.el.offsetWidth;
         if (q.z > 1 || y < 4 || y > h - 20 || x < 8 || x > w - 8) on = false;
-        const X = Math.max(4, Math.min(w - o.w - 4, x - o.w / 2)), Y = y - 26;
+        const X = Math.max(4, Math.min(w - o.w - 4, x - o.w / 2)), Y = o.below ? y + 12 : y - 26;
         if (on && used.some(r => Math.abs(r[0] - X) < (r[0] < X ? r[2] : o.w) + 3 && Math.abs(r[1] - Y) < 25)) on = false;
         if (on) used.push([X, Y, o.w]);
         o.el.style.visibility = on ? "visible" : "hidden"; o.el.style.transform = `translate(${X}px,${Y}px)`;
@@ -157,6 +178,7 @@
       const to = c.clone().addScaledVector(dir, d * fit * (v === "all" ? 1.14 : v === "top" ? 1.3 : 1));
       const still = now || matchMedia("(prefers-reduced-motion:reduce)").matches;
       anim = { t: performance.now(), ms: still ? 1 : 900, a: ctl.target.clone(), b: c.clone(), c: cam.position.clone(), d: to };
+      farm.rows.visible = v !== "pump";
       aim(c, v === "pump" ? 6 : v === "garden" ? 19 : v === "field" ? 25 : 44);
       document.querySelectorAll("#views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v)); draw();
     };

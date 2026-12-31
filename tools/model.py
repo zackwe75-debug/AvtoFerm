@@ -16,7 +16,7 @@ from shapely.affinity import scale as sh_scale
 from shapely.geometry import LineString, Polygon, box
 from shapely.affinity import rotate, translate
 
-from catalog import BEDS, SEEDS, SHOP, STEPS
+from catalog import BEDS, POTATO_SALT, SEEDS, SHOP, STEPS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,14 +28,22 @@ M_PER_PX = 0.0915576
 FIELD_PX = [(466.4, 881.5), (758.3, 972.3), (679.3, 1271.3), (376.7, 1202.0)]
 MINI_PX = [(537.8, 570.4), (632.0, 581.3), (555.8, 849.0), (490.5, 830.8)]
 NORTH_DEG = 159.0  # направление на север, по часовой от "вверх" на экране
-# Высоты Google Earth: минимум и максимум по каждому участку, м
-Z_MINI, Z_FIELD = (514.56, 515.22), (513.29, 514.51)
+DROP = 1.93  # перепад от улицы до дальнего края поля по Google Earth, м
 
 # --- Допущения. Меняйте их под свою погоду, почву и источник воды -----------
-ETO = {4: 4.0, 5: 5.5, 6: 6.5, 7: 7.0, 8: 6.0, 9: 4.5}  # испаряемость, мм/сут
-PLANT_DAY = date(2027, 4, 20)
+# Центральный Казахстан, степь: испаряемость и полезные дожди, мм/сут по месяцам
+ETO = {4: 3.0, 5: 4.5, 6: 5.6, 7: 5.6, 8: 4.8, 9: 3.0}
+RAIN = {4: 0.6, 5: 0.8, 6: 0.9, 7: 1.0, 8: 0.6, 9: 0.6}
+SEASON = date(2027, 4, 15), date(2027, 9, 25)
+PLANT_DAY = date(2027, 5, 15)
 KC = dict(ini=0.5, mid=1.15, end=0.75)  # картофель, ФАО-56
-STAGES = (25, 30, 45, 20)  # длина фаз, дней
+STAGES = (25, 30, 35, 20)  # длина фаз, дней
+LEACH = 0.15  # доля воды сверх нормы, которая уносит соли ниже корней
+# Солёность: ближайшая речная вода зимой, 1.46 г/л (бюллетень Казгидромета, 2026).
+# Скважину ещё не мерили, поэтому это только отправная точка.
+EC_WATER = 1.46 / 0.64  # мСм/см
+ECE_PER_ECW = 1.5  # соль в почве к соли в воде при промывке 15-20%, ФАО-29
+WELL_UV = (16.6, 7.0)  # скважина: место примерное, во дворе за домом
 KC_GARDEN = 1.05
 DRIP_EFF = 0.90
 ROW, IN_ROW, HEADLAND, ROWS, FIELD_ZONES = 0.75, 0.30, 1.0, 36, 4
@@ -44,7 +52,7 @@ EMITTER_LPH = 1.38  # капельница при 1 бар
 FIELD_EMIT, BED_EMIT = 0.30, 0.20
 BED_W, BED_L, PATH_W, BED_GAP, TECH_L = 1.2, 4.2, 0.7, 0.5, 5.6
 BED_LINES = 3
-TANK_M3 = 3.0
+TANKS = 2  # по 1000 л, греют воду для огорода
 PIPE_ID = 0.028  # ПНД 32 мм
 
 
@@ -62,6 +70,12 @@ def head_loss(q_m3h, length, d=PIPE_ID, c=150):
     """Потери напора по Хазену-Вильямсу, м."""
     q = q_m3h / 3600
     return 10.67 * length * q**1.852 / (c**1.852 * d**4.87)
+
+
+def salt_yield(salt, ecw):
+    """Доля урожая по Маасу-Хоффману: порог и потери в % на каждый 1 мСм/см выше него."""
+    threshold, slope = salt
+    return max(0.0, min(1.0, 1 - slope / 100 * max(0.0, ECE_PER_ECW * ecw - threshold)))
 
 
 def kc_potato(day):
@@ -148,30 +162,29 @@ def build():
     f_area = [sum(l for l, r in zip(row_len, rows) if r[2] == z) * ROW for z in range(1, FIELD_ZONES + 1)]
     g_flow = BED_LINES * lat / BED_EMIT * EMITTER_LPH
     season, total = [], [0.0, 0.0]
-    day = date(2027, 4, 1)
-    while day <= date(2027, 9, 30):
-        eto = ETO[day.month]
-        kc = kc_potato((day - PLANT_DAY).days)
-        pot = kc * eto / DRIP_EFF * crop_m2 / 1000
-        gar = (KC_GARDEN * min(1, 0.4 + max(0, (day - PLANT_DAY).days) / 75) * eto / DRIP_EFF
-               * bed_m2 / 1000) if day >= PLANT_DAY else 0
-        total[0] += pot
-        total[1] += gar
-        season.append(dict(d=day.isoformat(), pot=round(pot, 2), gar=round(gar, 2)))
+    day, gross = SEASON[0], DRIP_EFF * (1 - LEACH) * 1000
+    while day <= SEASON[1]:
+        eto, n_day = ETO[day.month], (day - PLANT_DAY).days
+        pot = kc_potato(n_day) * eto
+        gar = KC_GARDEN * min(1, 0.4 + max(0, n_day) / 75) * eto if n_day >= -5 else 0
+        season.append(dict(d=day.isoformat(), pot=pot * crop_m2 / gross, gar=gar * bed_m2 / gross))
+        # Дождь учитываем только в сумме за сезон: в сухую неделю его не будет
+        total[0] += max(0, pot - RAIN[day.month]) * crop_m2 / gross
+        total[1] += max(0, gar - RAIN[day.month]) * bed_m2 / gross
         day += timedelta(1)
-    peak = max(season, key=lambda r: r["pot"] + r["gar"])
     peak_p, peak_g = max(r["pot"] for r in season), max(r["gar"] for r in season)
     f_min = [peak_p * a / crop_m2 * 1000 / q * 60 for a, q in zip(f_area, f_flow)]
     g_min = peak_g / 3 * 1000 / g_flow * 60
-    pump_h = (sum(f_min) + 3 * g_min) / 60
-    need = peak["pot"] + peak["gar"]
-    inflow = max((need - TANK_M3) / pump_h, need / 24)
 
     # --- Узлы и трубы ---
-    tanks = [dict(c=at(1.0 + i * 1.3, -2.9), l=1.0, w=1.2) for i in range(3)]
+    # Со стороны дома баки весь день на солнце, под деревьями они теряли до 40% тепла
+    tanks = [dict(c=at(1.6 + i * 1.3, 2.7), l=1.0, w=1.2) for i in range(TANKS)]
     node_a = at(4.6, -0.55)
-    for t in tanks:
-        assert mini.buffer(0.05).contains(rect(1.0 + tanks.index(t) * 1.3, -2.9, t["l"], t["w"])), "бак за границей"
+    for i, t in enumerate(tanks):
+        assert mini.contains(rect(1.6 + i * 1.3, 2.7, t["l"], t["w"])), "бак за границей"
+    well = at(*WELL_UV)
+    well_line = [well, at(WELL_UV[0], 2.95), at(5.35, 2.95), at(5.35, 0.75), node_a]
+    well_len = sum(math.dist(a, b) for a, b in zip(well_line, well_line[1:]))
     top = [(p[0] - d[0] * 0.45, p[1] - d[1] * 0.45) for p, _, _ in rows]
     node_b = ((top[17][0] + top[18][0]) / 2 - d[0] * 0.25, (top[17][1] + top[18][1]) / 2 - d[1] * 0.25)
     side = -(1.5 * BED_W + PATH_W) - 0.25
@@ -186,7 +199,7 @@ def build():
     q = max(f_flow) / 1000
     far = math.dist(*feeders[0]["pts"]) + math.dist(*feeders[0]["head"])
     losses = dict(emitter=10.0, filter=3.0, valve=2.0, regulator=3.0,
-                  main=round(head_loss(q, main_len + far) * 1.15, 2))
+                  main=round(head_loss(q, well_len + main_len + far) * 1.15, 2))
     head = sum(losses.values())
 
     tape_f, tape_g = sum(row_len), 3 * BED_LINES * lat
@@ -194,20 +207,20 @@ def build():
         north=NORTH_DEG,
         field=dict(poly=F, area=FIELD_M2, perim=field.length, rows=rows, zones=FIELD_ZONES,
                    plants=plants, crop_m2=crop_m2, tape=tape_f, seed_kg=plants * TUBER_KG,
-                   harvest_t=[plants * k / 1000 for k in KG_PER_PLANT],
+                   harvest_t=[plants * k / 1000 for k in KG_PER_PLANT], salt=POTATO_SALT,
                    row_len=[min(row_len), max(row_len)], row=ROW, in_row=IN_ROW),
         mini=dict(poly=M, area=MINI_M2, perim=mini.length, beds=beds, lines=g_lines,
                   bed=[BED_L, BED_W], bed_m2=bed_m2, tape=tape_g, u=u, v=v, len=L,
                   width=[math.dist(M[0], M[1]), math.dist(M[2], M[3])]),
         gap=mini.distance(field),
         house=list(house.exterior.coords)[:4],
-        z=dict(street=Z_MINI[1], far=Z_FIELD[0], origin=s, dir=u,
+        z=dict(drop=DROP, origin=s, dir=u,
                length=max((p[0] - s[0]) * u[0] + (p[1] - s[1]) * u[1] for p in F)),
-        tanks=tanks, node_a=node_a, node_b=node_b, main=main, feeders=feeders,
-        water=dict(season=season, peak=need, peak_pot=peak_p, peak_gar=peak_g, total=total,
-                   flow=[g_flow] * 3 + f_flow, minutes=[g_min] * 3 + f_min, pump_h=pump_h,
-                   inflow=inflow, tank=TANK_M3, head=head, losses=losses, q=q,
-                   main_len=main_len, pipe=main_len + feed_len),
+        tanks=tanks, node_a=node_a, node_b=node_b, main=main, well=well, well_line=well_line, feeders=feeders,
+        water=dict(season=season, peak_pot=peak_p, peak_gar=peak_g, total=total,
+                   flow=[g_flow] * 3 + f_flow, minutes=[g_min] * 3 + f_min, tank=TANKS,
+                   head=head, losses=losses, q=q, ec=EC_WATER, ece=ECE_PER_ECW, leach=LEACH,
+                   main_len=main_len, pipe=main_len + feed_len + well_len),
         plant_day=PLANT_DAY.isoformat(), stages=STAGES,
     )
     return out
@@ -258,9 +271,10 @@ def main():
             v = [r[key] / top for r in w["season"] if int(r["d"][5:7]) == m and r[key] > 0]
             k[key, m] = sum(v) / len(v) if v else 0.0
     y = ["# Создано tools/model.py, руками не править.",
-         "# Минуты полива в самый жаркий день, расход зон (л/мин) и доля от пика по месяцам (январь-декабрь).",
+         "# Минуты полива в самый жаркий день (без запаса на промывку), расход зон (л/мин) и доля от пика по месяцам (январь-декабрь).",
          "substitutions:"]
-    y += [f'  z{i + 1}_min: "{round(x)}"' for i, x in enumerate(w["minutes"])]
+    y += [f'  z{i + 1}_min: "{round(x * (1 - LEACH))}"' for i, x in enumerate(w["minutes"])]
+    y.append(f'  leach_pct: "{LEACH * 100:.0f}"')
     y += [f'  z{i + 1}_lpm: "{x / 60:.1f}"' for i, x in enumerate(w["flow"])]
     for key, name in (("gar", "garden"), ("pot", "potato")):
         y.append(f'  k_{name}: "' + ", ".join(f"{k[key, m]:.2f}f" for m in range(1, 13)) + '"')
@@ -284,7 +298,8 @@ def main():
     f, m = D["field"], D["mini"]
     print(f"поле: {f['plants']} кустов, лента {f['tape']:.0f} м, ряды {f['row_len']}, клубни {f['seed_kg']:.0f} кг, урожай {f['harvest_t']} т")
     print(f"огород: {m['len']:.1f} м, ширина {m['width']}, грядки {m['bed_m2']:.1f} м2, лента {m['tape']:.0f} м, просвет до поля {D['gap']:.1f} м")
-    print("вода:", {k: w[k] for k in ("peak", "peak_pot", "peak_gar", "total", "flow", "minutes", "pump_h", "inflow", "head", "losses", "main_len", "pipe", "q")})
+    print("вода:", {a: w[a] for a in ("peak_pot", "peak_gar", "total", "flow", "minutes", "head", "losses", "main_len", "pipe", "q")})
+    print(f"соль: вода {w['ec']:.2f} мСм/см, картофель {salt_yield(f['salt'], w['ec']):.0%} урожая, за сезон на поле {w['total'][0] * w['ec'] * 0.64:.0f} кг")
     print(f"закупка в Китае: {lo}-{hi} юаней")
 
 

@@ -1,21 +1,25 @@
-# Автоферма: 3 зоны огорода + 4 зоны картофеля, один насос.
+# Автоферма: 3 зоны огорода из тёплых баков + 4 зоны картофеля прямо из скважины.
+# Глубинный насос ночью поливает поле и доливает баки, маленький насос вечером поливает огород.
 # Плата: ESP32-WROOM-32E, 8 реле, питание 7-30 В (без Modbus на самой плате).
 # Прошить первый раз:  esphome run avtoferm.yaml   (дальше - по Wi-Fi)
 
 substitutions:
   timezone: "<+05>-5"        # UTC+5. Для UTC+6 написать "<+06>-6"
-  start_hour: "3"            # в июле полив идёт около 7 часов
+  garden_hour: "19"          # огород: вода в баках нагрелась за день
+  field_hour: "22"           # картофель и наполнение баков: в июле до утра
+  fill_max_min: "150"        # баки не наполнились за это время: стоп
+  fill_min_lpm: "3.0"        # меньше при наполнении баков - значит, скважина не качает
   sec_per_min: "60.0f"
   flow_grace_s: "60"
   pump_delay: 2s             # пауза между клапаном и насосом
-  valve_gap: 4s              # пауза между зонами
-  settle: 15s                # бак наполнился: дать воде успокоиться и продолжить
+  valve_gap: 4s              # пауза между зонами, насос на ней выключен
   # Импульсов на литр у датчика протока. У каждой модели своё число: см. docs/montazh.md, калибровка
   flow_pulses_per_litre: "288.0"
   # Датчики почвы: сверить с паспортом продавца (часто 4800 или 9600)
   soil_baud: "4800"
   soil_reg_moisture: "0x0000"
   soil_reg_temp: "0x0001"
+  soil_reg_ec: "0x0002"
 
 packages:
   zones: !include zones.yaml
@@ -78,14 +82,22 @@ time:
     on_time:
       - seconds: 0
         minutes: 0
-        hours: ${start_hour}
+        hours: ${garden_hour}
         then:
           - if:
               condition: {switch.is_on: auto_on}
-              then: [script.execute: start_cycle]
+              then: [script.execute: {id: start_cycle, job_id: 1}]
       - seconds: 0
         minutes: 0
-        hours: 0
+        hours: ${field_hour}
+        then:
+          - if:
+              condition: {switch.is_on: auto_on}
+              then: [script.execute: {id: start_cycle, job_id: 2}]
+      # Счётчик сбрасывается в полдень, чтобы не резать ночной полив пополам
+      - seconds: 0
+        minutes: 0
+        hours: 12
         then:
           - lambda: id(litres_today) = 0;
 
@@ -108,25 +120,30 @@ switch:
   - {platform: gpio, id: v6, pin: GPIO14, restore_mode: ALWAYS_OFF}
   # GPIO12 проверяется при старте платы; на этой плате реле подтягивает его к земле
   - {platform: gpio, id: v7, pin: {number: GPIO12, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF}
-  - {platform: gpio, id: pump, pin: GPIO13, restore_mode: ALWAYS_OFF}  # катушка контактора
+  - {platform: gpio, id: well, pin: GPIO13, restore_mode: ALWAYS_OFF}  # контактор глубинного насоса
+  # Внешний модуль на 2 реле
+  - {platform: gpio, id: booster, pin: GPIO18, restore_mode: ALWAYS_OFF}  # насос огорода, 24 В
+  - {platform: gpio, id: v8, pin: GPIO19, restore_mode: ALWAYS_OFF}       # клапан наполнения баков
 
 binary_sensor:
-  # Поплавок замкнут на землю, пока вода выше него. Обрыв провода = воды нет.
+  # Входы 35 и 36 без внутренней подтяжки: резистор 10 кОм к 3.3 В на каждый.
+  # Обрыв провода всегда читается как безопасный случай: «воды нет» и «баки полные».
   - platform: gpio
     id: tank_low
-    name: "Бак: вода есть"
-    pin: {number: GPIO18, mode: INPUT_PULLUP, inverted: true}
+    name: "Баки: вода есть"
+    pin: {number: GPIO35, inverted: true}   # контакт замкнут, пока вода выше поплавка
     filters: [delayed_on_off: 5s]
     on_release: [script.execute: tank_empty]
   - platform: gpio
-    id: tank_half
-    name: "Бак: больше половины"
-    pin: {number: GPIO19, mode: INPUT_PULLUP, inverted: true}
+    id: tank_full
+    name: "Баки полные"
+    pin: GPIO36                              # контакт размыкается, когда вода дошла до верха
     filters: [delayed_on_off: 5s]
-    on_press: [script.execute: tank_refilled]
+    on_press: [script.execute: tank_filled]
 
 one_wire:
-  - {platform: gpio, pin: GPIO4}
+  - {platform: gpio, id: bus_air, pin: GPIO4}
+  - {platform: gpio, id: bus_tank, pin: {number: GPIO5, ignore_strapping_warning: true}}
 
 uart:
   tx_pin: GPIO17
@@ -146,6 +163,12 @@ sensor:
   - platform: dallas_temp
     id: air_temp
     name: "Воздух"
+    one_wire_id: bus_air
+    update_interval: 60s
+  - platform: dallas_temp
+    id: tank_temp
+    name: "Вода в баках"
+    one_wire_id: bus_tank
     update_interval: 60s
   - platform: pulse_counter
     id: flow
@@ -157,7 +180,7 @@ sensor:
     filters:
       - lambda: return x / ${flow_pulses_per_litre};
   - platform: template
-    name: "Вода за сегодня"
+    name: "Вода за сутки"
     unit_of_measurement: "л"
     accuracy_decimals: 0
     update_interval: 30s
@@ -169,3 +192,9 @@ sensor:
   - {platform: modbus_controller, modbus_controller_id: s4, id: m4, name: "Картофель 1-2: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s5, id: m5, name: "Картофель 3-4: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель: температура почвы", register_type: holding, address: "${soil_reg_temp}", value_type: S_WORD, unit_of_measurement: "°C", accuracy_decimals: 1, filters: [multiply: 0.1]}
+  # Солёность почвы: важен не сам показатель, а растёт ли он от недели к неделе
+  - {platform: modbus_controller, modbus_controller_id: s1, name: "Огород 1: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s2, name: "Огород 2: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s3, name: "Огород 3: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель 1-2: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s5, name: "Картофель 3-4: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}

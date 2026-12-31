@@ -18,7 +18,7 @@ window.buildFarm = function (THREE, F) {
   const DRY = new THREE.Color("#a8903f");
 
   // Общий уклон от улицы к дальнему краю поля
-  const S = F.z, drop = S.street - S.far;
+  const S = F.z, drop = S.drop;
   const h = (x, y) => -drop * ((x - S.origin[0]) * S.dir[0] + (y - S.origin[1]) * S.dir[1]) / S.length;
   const P = (p, up) => V(p[0], h(p[0], p[1]) + (up || 0), p[1]);
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -115,7 +115,9 @@ window.buildFarm = function (THREE, F) {
   for (let z = 0; z < 7; z++) zoneM.push(M.tape.clone());
 
   // --- Огород ---
+  let film = null; // плёнка на дугах: с посадки до конца июня и снова с последней недели августа
   const gg = groups.garden, beds = [], day = s => Date.parse("2027-" + s + "T00:00:00Z") / 864e5;
+  const rows = new THREE.Group(); rows.name = "грядки"; gg.add(rows); // прячутся, когда смотрим насосный узел вблизи
   poly(gg, F.mini.poly, M.yard, 0);
   {
     const Q = F.mini.poly;
@@ -140,7 +142,7 @@ window.buildFarm = function (THREE, F) {
     const fruit = { low: null, head: null, big: [[0.24, 0.1, 0.2, 0.09], [-0.2, 0.09, -0.12, 0.08]], bush: [[0.17, 0.4, 0.1, 0.055], [-0.15, 0.36, 0.09, 0.055], [0.04, 0.42, -0.18, 0.055]],
       stake: [[0.2, 0.5, 0.05, 0.05], [-0.17, 0.72, 0.1, 0.05], [0.12, 0.98, 0.14, 0.05], [0.05, 0.62, -0.19, 0.05], [-0.1, 1.15, -0.13, 0.045]] };
     for (const b of F.mini.beds) {
-      const g = new THREE.Group(); g.name = b.name; g.position.copy(P(b.c)); g.rotation.y = ang; gg.add(g);
+      const g = new THREE.Group(); g.name = b.name; g.position.copy(P(b.c)); g.rotation.y = ang; rows.add(g);
       add(g, Box(bl, 0.2, bw), M.soil, V(0, 0.09, 0));
       for (const s of [-1, 1]) {
         add(g, Box(bl + 0.08, 0.24, 0.04), M.wood, V(0, 0.12, s * (bw / 2 + 0.02)));
@@ -160,7 +162,15 @@ window.buildFarm = function (THREE, F) {
       }
       beds.push({ name: b.name, zone: b.zone, p: P(b.c, b.form === "stake" ? 2.1 : 0.9) });
     }
-    for (const [a, b, z] of F.mini.lines) beam(gg, P(a, 0.21), P(b, 0.21), 0.035, 0.02, zoneM[z - 1], { flat: 1 });
+    // Дуги над зоной 1 и плёнка на холодное время
+    const Z1 = F.mini.lines.filter(l => l[2] === 1), A0 = Z1[1][0], A1 = Z1[1][1], hw = 0.72, arc = [];
+    for (let i = 0; i <= 12; i++) { const t = Math.PI * i / 12; arc.push([-hw * Math.cos(t), 0.1 + 1.85 * Math.pow(Math.sin(t), 0.55)]); }
+    const at3 = (t, [x, y]) => { const c = mix(A0, A1, t); return P([c[0] + F.mini.v[0] * x, c[1] + F.mini.v[1] * x], y); };
+    for (let k = 0; k < 13; k++) for (let i = 1; i < arc.length; i++) tube(rows, at3(k / 12, arc[i - 1]), at3(k / 12, arc[i]), 0.012, M.white);
+    const fv = []; for (let i = 1; i < arc.length; i++) { const a = at3(0, arc[i - 1]), b = at3(0, arc[i]), c = at3(1, arc[i]), d = at3(1, arc[i - 1]); fv.push(a, b, c, a, c, d); }
+    const fg = new THREE.BufferGeometry().setFromPoints(fv); fg.computeVertexNormals();
+    film = add(rows, fg, new THREE.MeshStandardMaterial({ color: "#f4fbff", transparent: true, opacity: 0.38, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false }), null, { flat: 1 }); film.name = "плёнка"; film.renderOrder = 1; film.receiveShadow = false;
+    for (const [a, b, z] of F.mini.lines) beam(rows, P(a, 0.21), P(b, 0.21), 0.035, 0.02, zoneM[z - 1], { flat: 1 });
     // Коллектор раздачи по грядкам
     for (let z = 0; z < 3; z++) { const L = F.mini.lines.filter(l => l[2] === z + 1); tube(gg, P(L[0][0], 0.2), P(L[2][0], 0.2), 0.025, M.pipe); }
   }
@@ -180,8 +190,8 @@ window.buildFarm = function (THREE, F) {
     }
   }
   const p0 = Date.parse(F.plant_day + "T00:00:00Z") / 864e5;
-  plant(gf, bush, M.potato, spots, [p0 + 22, p0 + 62, p0 + 118], blob(0.24, 0, 0.17, 0, 0.8));
-  plant(gf, merge([blob(0.035, 0.05, 0.42, 0), blob(0.03, -0.08, 0.36, 0.08), blob(0.03, 0.12, 0.33, -0.07)]), M.flower, spots.filter((_, i) => i % 3 === 0).map(o => ({ p: o.p })), [p0 + 50, p0 + 60, p0 + 82], blob(0.05, 0.03, 0.4, 0));
+  plant(gf, bush, M.potato, spots, [p0 + 22, p0 + 58, p0 + 106], blob(0.24, 0, 0.17, 0, 0.8));
+  plant(gf, merge([blob(0.035, 0.05, 0.42, 0), blob(0.03, -0.08, 0.36, 0.08), blob(0.03, 0.12, 0.33, -0.07)]), M.flower, spots.filter((_, i) => i % 3 === 0).map(o => ({ p: o.p })), [p0 + 48, p0 + 58, p0 + 80], blob(0.05, 0.03, 0.4, 0));
 
   // --- Насосный узел ---
   const gp = groups.pump, uAng = -Math.atan2(F.mini.u[1], F.mini.u[0]);
@@ -198,17 +208,18 @@ window.buildFarm = function (THREE, F) {
       for (const x of [-0.49, -0.25, 0, 0.25, 0.49]) add(g, Box(0.02, 0.96, 0.02), M.steel, V(x, 0.65, s * 0.59));
       for (const z of [-0.3, 0, 0.3]) add(g, Box(0.02, 0.96, 0.02), M.steel, V(s * 0.49, 0.65, z));
     }
-    add(g, Cyl(0.035, 0.14, 10), M.red, V(0, 0.24, 0.64), { rx: Math.PI / 2 });
+    add(g, Cyl(0.035, 0.14, 10), M.red, V(0, 0.24, -0.64), { rx: Math.PI / 2 });
     // Поплавки: видны штоком над крышкой первого бака
     if (!i) { add(g, Cyl(0.012, 0.35, 6), M.orange, V(0.25, 1.28, 0)); }
   });
-  // Перемычка между баками и подача к насосу
+  // Перемычка между баками и подача к насосу огорода. Выход смотрит на грядки
   const loc = (t, x, y, z) => { const c = Math.cos(uAng), s = Math.sin(uAng), p = P(t); return V(p.x + x * c + z * s, p.y + y, p.z - x * s + z * c); };
-  F.tanks.forEach((t, i) => { tube(gp, loc(t.c, 0, 0.24, 0.6), loc(t.c, 0, 0.24, 0.86), 0.02, M.pipe); if (i < 2) tube(gp, loc(t.c, 0, 0.24, 0.86), loc(F.tanks[i + 1].c, 0, 0.24, 0.86), 0.02, M.pipe); });
+  const last = F.tanks[F.tanks.length - 1];
+  F.tanks.forEach((t, i) => { tube(gp, loc(t.c, 0, 0.24, -0.6), loc(t.c, 0, 0.24, -0.86), 0.02, M.pipe); if (t !== last) tube(gp, loc(t.c, 0, 0.24, -0.86), loc(F.tanks[i + 1].c, 0, 0.24, -0.86), 0.02, M.pipe); });
 
   const pn = new THREE.Group(); pn.name = "узел"; pn.position.copy(P(F.node_a)); pn.rotation.y = uAng; gp.add(pn);
   {
-    // Помост 1.8 x 1.0 м под навесом. Поток идёт слева (баки) направо.
+    // Помост 1.8 x 1.0 м под навесом. Вода из баков и из скважины сходится перед фильтром.
     for (let i = 0; i < 9; i++) add(pn, Box(0.105, 0.04, 1.9), M.wood, V(-0.52 + i * 0.13, 0.12, 0));
     for (const z of [-0.8, 0.8]) add(pn, Box(1.2, 0.1, 0.1), M.woodDark, V(0, 0.05, z));
     for (const x of [-0.6, 0.6]) for (const z of [-0.95, 0.95]) add(pn, Box(0.08, x < 0 ? 2.1 : 1.9, 0.08), M.woodDark, V(x, x < 0 ? 1.05 : 0.95, z));
@@ -223,9 +234,10 @@ window.buildFarm = function (THREE, F) {
     add(pn, Cyl(0.02, 0.12, 10), M.grey, V(-0.32, y + 0.16, z0));
     // Всасывание
     tube(pn, V(-0.62, y, z0), V(-0.37, y, z0), 0.02, M.pipe);
-    const start = loc(F.tanks[2].c, 0, 0.24, 0.86), inv = new THREE.Matrix4();
+    const start = loc(last.c, 0, 0.24, -0.86), inv = new THREE.Matrix4();
     pn.updateMatrixWorld(); inv.copy(pn.matrixWorld).invert();
-    const s0 = start.applyMatrix4(inv); tube(pn, s0, V(-0.62, 0.24, z0), 0.02, M.pipe); tube(pn, V(-0.62, 0.24, z0), V(-0.62, y, z0), 0.02, M.pipe);
+    const s0 = start.applyMatrix4(inv), sx = -0.8;
+    tube(pn, s0, V(sx, 0.24, s0.z), 0.02, M.pipe); tube(pn, V(sx, 0.24, s0.z), V(sx, 0.24, z0), 0.02, M.pipe); tube(pn, V(sx, 0.24, z0), V(-0.62, y, z0), 0.02, M.pipe);
     // Напор: фильтр, Вентури, регулятор с манометром, датчик протока, коллектор
     const yp = 0.62, X = 0.05;
     tube(pn, V(-0.32, y + 0.2, z0), V(-0.32, yp, z0), 0.018, M.pipe); tube(pn, V(-0.32, yp, z0), V(X, yp, z0), 0.018, M.pipe);
@@ -235,6 +247,12 @@ window.buildFarm = function (THREE, F) {
     add(pn, Cyl(0.03, 0.08, 10, 0.012), M.orange, V(X, yp + 0.16, -0.15), { rx: Math.PI / 2 }); add(pn, Cyl(0.03, 0.08, 10, 0.012), M.orange, V(X, yp + 0.16, -0.08), { rx: -Math.PI / 2 });
     add(pn, Cyl(0.04, 0.12, 14), M.grey, V(X, yp + 0.03, 0.1)); add(pn, Cyl(0.035, 0.02, 18), M.white, V(X + 0.05, yp + 0.1, 0.1), { rz: Math.PI / 2 });
     add(pn, Box(0.07, 0.07, 0.08), M.black, V(X, yp, 0.24));
+    // Ввод из скважины с обратным клапаном; клапан наполнения и труба к крышке бака
+    const wx = 0.75, tk = loc(F.tanks[0].c, 0.3, 0, -0.75).applyMatrix4(inv);
+    for (const [a, b] of [[V(wx, 0.04, 1.3), V(wx, 0.04, z0)], [V(wx, 0.04, z0), V(wx, yp, z0)], [V(wx, yp, z0), V(X, yp, z0)]]) tube(pn, a, b, 0.024, M.pipe);
+    add(pn, Cyl(0.035, 0.09, 12), M.grey, V(0.45, yp, z0), { rz: Math.PI / 2 }); add(pn, Cyl(0.03, 0.08, 12), M.grey, V(-0.12, yp, z0), { rz: Math.PI / 2 });
+    add(pn, Box(0.1, 0.06, 0.07), M.black, V(X - 0.1, yp, 0.62)); add(pn, Cyl(0.04, 0.05, 14), M.black, V(X - 0.1, yp + 0.05, 0.62)); add(pn, Cyl(0.018, 0.06, 10), M.orange, V(X - 0.1, yp + 0.1, 0.62));
+    for (const [a, b] of [[V(X, yp, 0.62), V(-0.25, yp, 0.62)], [V(-0.25, yp, 0.62), V(-0.25, 0.06, 0.62)], [V(-0.25, 0.06, 0.62), V(-0.25, 0.06, tk.z)], [V(-0.25, 0.06, tk.z), V(tk.x, 0.06, tk.z)], [V(tk.x, 0.06, tk.z), V(tk.x, 1.3, tk.z)], [V(tk.x, 1.3, tk.z), V(tk.x, 1.3, tk.z + 0.45)]]) tube(pn, a, b, 0.018, M.pipe);
     // 3 клапана огорода и выход на поле
     [0.4, 0.55, 0.7, 0.86].forEach((z, i) => {
       if (i < 3) {
@@ -249,6 +267,12 @@ window.buildFarm = function (THREE, F) {
     add(pn, Box(0.04, 0.12, 1.9), M.woodDark, V(-0.6, 1.62, 0)); add(pn, Box(0.04, 0.12, 1.9), M.woodDark, V(-0.6, 1.22, 0));
     add(pn, Box(0.17, 0.4, 0.3), M.white, V(-0.5, 1.42, 0.35)); add(pn, Box(0.012, 0.36, 0.26), M.grey, V(-0.41, 1.42, 0.35));
     add(pn, Cyl(0.012, 0.012, 10), M.green, V(-0.4, 1.55, 0.27), { rz: Math.PI / 2 }); add(pn, Cyl(0.02, 0.03, 12), M.red, V(-0.4, 1.55, 0.43), { rz: Math.PI / 2 });
+  }
+  // Скважина во дворе и труба к узлу
+  {
+    const w = P(F.well), g = groups.land, L = F.well_line;
+    add(g, Cyl(0.45, 0.12, 24), M.grey, w.clone().add(V(0, 0.06, 0))); add(g, Cyl(0.08, 0.6, 16), M.blue, w.clone().add(V(0, 0.4, 0))); add(g, Cyl(0.11, 0.08, 16), M.steel, w.clone().add(V(0, 0.73, 0)));
+    for (let i = 1; i < L.length - 1; i++) tube(g, P(L[i - 1], 0.04), P(L[i], 0.04), 0.035, M.pipe);
   }
   // Трубы от узла к грядкам, магистраль и раздача по полю
   for (let z = 0; z < 3; z++) { const a = loc(F.node_a, 0.29, 0.03, 0.4 + z * 0.15), L = F.mini.lines.filter(l => l[2] === z + 1); tube(gp, a, P(L[1][0], 0.2), 0.02, M.pipe); }
@@ -279,7 +303,8 @@ window.buildFarm = function (THREE, F) {
       c.list.forEach((o, i) => { O.position.copy(o.p); O.rotation.set(0, o.r, 0); O.scale.set(k * o.k, k * o.k * wilt, k * o.k); O.updateMatrix(); c.x.setMatrixAt(i, O.matrix); });
       c.x.instanceMatrix.needsUpdate = true;
     }
-    M.potato.color.set("#4f9138").lerp(DRY, ease((d - p0 - 98) / 20));
+    film.visible = (d >= day("05-20") && d < day("06-28")) || (d >= day("08-25") && d <= day("09-12"));
+    M.potato.color.set("#4f9138").lerp(DRY, ease((d - p0 - 88) / 18));
   }
   // Подсветка зоны, которая поливается сейчас (0-6 или -1): лента и прозрачная плёнка над участком
   const wet = new THREE.MeshBasicMaterial({ color: "#1593ff", transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
@@ -297,8 +322,8 @@ window.buildFarm = function (THREE, F) {
   const zoneP = [0, 1, 2, 3].map(z => { const r = R[z * 9 + 4]; return P(mix(r[0], r[1], 0.5), 1); });
   const c = F.node_a, mc = mix(mix(F.mini.poly[0], F.mini.poly[1], 0.5), mix(F.mini.poly[2], F.mini.poly[3], 0.5), 0.5);
   return {
-    root, groups, setDay, setZone, h,
-    anchors: { beds, zones: zoneP, tank: P(F.tanks[1].c, 1.6), pump: P(c, 2.5), nodeB: P(F.node_b, 0.8), probes, pumpAt: (x, y, z) => loc(c, x, y, z) },
-    focus: { all: [V(0.5, -1, -13), 62], garden: [P(mc, 0.3), 27], field: [V(0, h(0, 0), 0.5), 40], pump: [P(mix(c, F.tanks[2].c, 0.3), 0.85), 4.7] },
+    root, groups, rows, setDay, setZone, h,
+    anchors: { beds, zones: zoneP, tank: P(mix(F.tanks[0].c, last.c, 0.5), 1.6), well: P(F.well, 1.2), pump: P(c, 2.5), nodeB: P(F.node_b, 0.8), probes, pumpAt: (x, y, z) => loc(c, x, y, z) },
+    focus: { all: [V(0.5, -1, -13), 62], garden: [P(mc, 0.3), 27], field: [V(0, h(0, 0), 0.5), 40], pump: [P(mix(c, last.c, 0.36), 0.85), 5.6] },
   };
 };
