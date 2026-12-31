@@ -2,7 +2,7 @@
 // Запуск: node tools/export_glb.js     Нужен playwright с Chromium.
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, ".."), LIB = "https://cdn.jsdelivr.net/npm/three@0.147.0/", local = process.env.THREE_DIR;
-const FILES = { "obe-fermy": ["land", "garden", "field", "pump"], ogorod: ["garden"], kartofel: ["field"], "nasosnyi-uzel": ["pump"] };
+const FILES = { "vsya-ferma": ["land", "garden", "micro", "field", "pump"], ogorod: ["garden"], "mikro-ferma": ["micro"], kartofel: ["field"], "nasosnyi-uzel": ["pump"] };
 (async () => {
   const b = await chromium.launch(), p = await b.newPage();
   p.on("pageerror", e => { throw e; });

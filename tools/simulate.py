@@ -50,8 +50,9 @@ CROPS = [
     C("Капуста ранняя", 9, (5, 15), 5, (700, 1000), (1.8, 9.7), 7.9, -4.0),
     C("Брокколи", 9, (5, 15), 5, (650, 950), (2.8, 9.2), 2.0, -4.0),
     C("Горох", 6, (5, 7), 4.5, (650, 850), (3.4, 10.6), 1.0, -4.0),
-    C("Фасоль", 14, (6, 5), 10, (430, 600), (1.0, 19.0), 1.5),
+    C("Фасоль", 14, (6, 20), 10, (430, 600), (1.0, 19.0), 1.5),
     C("Кабачок", 14, (6, 6), 8, (420, 950), (4.9, 10.5), 7.0),
+    C("Тыква", 14, (6, 6), 10, (620, 900), (2.5, 13.0), 3.0),
     C("Кукуруза сахарная", 12, (5, 25), 10, (620, 760), (1.7, 12.0), 1.6, root=0.5),
     C("Салат, укроп, кинза", 6, (5, 7), 4, (420, 520), (1.3, 13.0), 2.4, -4.0, root=0.25),
     C("Редис", 6, (5, 7), 4, (330, 430), (1.2, 13.0), 2.0, -4.0, root=0.2),
@@ -245,8 +246,8 @@ def decades(w):
     return out
 
 
-def run(leach, ec, field_m2, beds):
-    """beds: [(имя в CROPS, площадь грядки)]. Возвращает сводку и сырые массивы воды."""
+def run(leach, ec, field_m2, beds, micro):
+    """beds и micro: [(имя в CROPS, площадь грядки)]. Возвращает сводку и воду по дням: поле, огород, микро ферма."""
     global EC_SHOW
     EC_SHOW = ec
     l0, f0 = frost(weather())
@@ -268,8 +269,8 @@ def run(leach, ec, field_m2, beds):
             ec1=[float(A1.mean()), float(B1.mean())], ec5=[float(A5.mean()), float(B5.mean())],
             ripe=float((g[0] >= 0.98).mean()), mm=float(use[c["name"]].sum(0).mean()), end=iso(np.median(g[2])), start=date(2027, *c["start"]).isoformat(), when=when(c, w)))
     pot = use[CROPS[0]["name"]] * field_m2 / 1000
-    gar = sum(use[n] * m2 for n, m2 in beds) / 1000
-    tank = tanks(w, gar)
+    gar, mic = (sum(use[n] * m2 for n, m2 in x) / 1000 for x in (beds, micro))
+    tank = tanks(w, gar + mic)  # баки у них общие
     res["tank"] = dict(june=float(np.median(tank[1][62:76])), july=float(np.median(tank[1][77:107])), cold=float((tank[1][52:138] < 16).mean()))
 
     # Урожай картофеля по 400 сезонам, кг с куста на пресной воде: погода и разброс самого поля
@@ -301,9 +302,9 @@ def run(leach, ec, field_m2, beds):
             f = np.clip(acc[:, i] / c["gdd"][1], 0, 1)
             crops[c["name"]] = dict(s=s, e=e, a=round(100 * c["gdd"][0] / c["gdd"][1]), q=round(float(part[i]) * 100), f=[round(float(v) * 100) for v in f[s:e + 1]])
         res["scenes"].append(dict(name=name, t=pick(w["t"], 10), lo=pick(w["lo"], 10), rain=pick(w["rain"], 10), soil=pick(w["soil"], 10),
-                                  pot=pick(pot, 100), gar=pick(gar, 1000), wet=pick(days[CROPS[0]["name"]][0], 1000), ece=pick(days[CROPS[0]["name"]][1], 100),
+                                  pot=pick(pot, 100), gar=pick(gar, 1000), mic=pick(mic, 1000), wet=pick(days[CROPS[0]["name"]][0], 1000), ece=pick(days[CROPS[0]["name"]][1], 100),
                                   tank=pick(tank[1], 10), dawn=pick(tank[0], 10), crops=crops))
-    return res, pot, gar
+    return res, pot, gar, mic
 
 
 def yields(r, ec, year5=True):

@@ -18,10 +18,11 @@ window.farmCine = function (THREE, farm, life) {
   // x, k - отступ слева и ширина в долях экрана
   const p = V(), q = V(), FAR = [50, 75, 105, 145, 200, 270, 360]; let base = null;
   const box = (cam, x, k, soft) => {
-    const x0 = -1 + x * 2, bw = k * 2, bh = bw * cam.aspect * (H / W), cap = bh * size * 0.7 / H; let hill = -9, tall = -9;
+    const x0 = -1 + x * 2, bw = k * 2, bh = bw * cam.aspect * (H / W), cap = bh * size * 0.7 / H; let hill = -9, tall = -9, n = 0;
     for (let i = 0; i <= 16; i++) { p.set(x0 + bw * i / 16, 0, 0.5).unproject(cam).sub(cam.position); p.y = 0; p.normalize(); for (const d of FAR) { q.copy(cam.position).addScaledVector(p, d); q.y = farm.h(q.x, q.z); q.project(cam); if (q.z < 1) hill = Math.max(hill, q.y); } }
-    for (const t of farm.peaks) { q.copy(t).project(cam); if (q.z < 1 && q.x > x0 && q.x < x0 + bw) tall = Math.max(tall, q.y); }
-    const y = Math.min(0.94 - cap, Math.max(hill, tall - 0.34 * cap)); base = base === null || !soft ? y : base + (y - base) * soft;
+    for (const t of farm.peaks) { q.copy(t).project(cam); if (q.z < 1 && q.x > x0 && q.x < x0 + bw) { tall = Math.max(tall, q.y); n++; } }
+    const y = Math.min(0.94 - cap, Math.max(hill, tall - (n > 3 ? -0.05 : 0.34) * cap)); // целый ряд деревьев закрыл бы надпись, одно дерево её украшает
+    base = base === null || !soft ? y : base + (y - base) * soft;
     u.uBox.value.set(x0, base - bh * 0.14, x0 + bw, base + bh * 0.86); return base;
   };
   // Точки съёмки: откуда, куда по сторонам света (x, z), угол обзора, на какой высоте экрана горизонт (0 - верх).
@@ -36,6 +37,8 @@ window.farmCine = function (THREE, farm, life) {
     down: { tall: [[-7.5, 2.2, -25.4], [-5.4, -17], 44, 0.24], wide: [[-8.5, 2.2, -26], [-5.2, -17], 34, 0.42], r: 8 },
     cut0: { tall: [[-5.2, 1.2, -23.8], [-5.75, -18.6], 44, 0.25], wide: [[-5, 0.98, -24.2], [-5.2, -18.6], 32, 0.41], r: 5, view: "cut" },
     cut1: { tall: [[-5.7, 1.05, -23], [-5.75, -18.6], 44, 0.25], wide: [[-6, 0.88, -23.4], [-5.4, -18.6], 32, 0.41], r: 5, view: "cut" },
+    micro0: { tall: [[-4, 5.6, -58], [9.8, -41.4], 37, 0.28], wide: [[-8, 5, -54], [7.5, -40.5], 32, 0.4], r: 11, view: "micro" },
+    micro1: { tall: [[1.5, 5.2, -57.5], [9.6, -41.4], 36, 0.28], wide: [[-4, 4.6, -56], [7.6, -40.5], 32, 0.4], r: 11, view: "micro" },
     day0: { tall: [[-23, 10, 38], [-1, -14], 36, 0.27], wide: [[-42, 9, 24], [4, -14], 30, 0.42], r: 44 },
     day1: { tall: [[-17, 7, 0], [-0.8, -30], 40, 0.25], wide: [[-25, 7, -9], [0, -31], 34, 0.38], r: 24 },
     dig0: { tall: [[-7.2, 1.7, -14.2], [-9.4, -21.6], 40, 0.27], wide: [[-16.3, 2.05, -28.4], [-6.6, -18], 34, 0.41], r: 8 },
@@ -44,19 +47,20 @@ window.farmCine = function (THREE, farm, life) {
   };
   // Сценарий прокрутки. u - глава (0 - заставка, 1 - стройка и так далее), T - день сезона, x - сколько слоёв собрано, h - час света; day - идут настоящие сутки
   const film = [
-    [0, 91, 9, 8.6, "hero"], [0.3, 91, 9, 8.6, "hero"], [0.95, 8, 0, 9, "site"],
-    [1.1, 9, 0, 9, "site"], [1.9, 28, 9, 9.6, "hero"],
-    [2.2, 29, 9, 8.8, "rows0"], [2.95, 39, 9, 8.8, "rows1"],
-    [3.25, 42, 9, 9, "film0"], [3.9, 60, 9, 9, "film1"],
-    [4.12, 63, 9, 9.4, "down"], [4.28, 66, 9, 10, "cut0"], [4.9, 84, 9, 10, "cut1"],
-    [5.02, 91 + 4.6 / 24, 9, 0, "day0", 1], [5.42, 91 + 11 / 24, 9, 0, "day0", 1], [5.6, 91 + 17.5 / 24, 9, 0, "day1", 1], [5.85, 91 + 21.2 / 24, 9, 0, "day1", 1], [5.98, 91 + 23.9 / 24, 9, 0, "day0", 1],
-    [6.02, 116, 9, 9, "dig0"], [6.2, 121, 9, 9, "dig0"], [6.9, 136, 9, 9, "dig1"],
-    [7.25, 148, 9, 16, "end"], [7.9, 168, 9, 17.3, "end"], [9, 168, 9, 17.3, "end"],
+    [0, 91, 10, 8.6, "hero"], [0.3, 91, 10, 8.6, "hero"], [0.95, 8, 0, 9, "site"],
+    [1.1, 9, 0, 9, "site"], [1.9, 28, 10, 9.6, "hero"],
+    [2.2, 29, 10, 8.8, "rows0"], [2.95, 39, 10, 8.8, "rows1"],
+    [3.25, 42, 10, 9, "film0"], [3.9, 60, 10, 9, "film1"],
+    [4.12, 63, 10, 9.4, "down"], [4.28, 66, 10, 10, "cut0"], [4.9, 84, 10, 10, "cut1"],
+    [5.15, 86, 10, 9.6, "micro0"], [5.9, 91, 10, 9.6, "micro1"],
+    [6.02, 91 + 4.6 / 24, 10, 0, "day0", 1], [6.42, 91 + 11 / 24, 10, 0, "day0", 1], [6.6, 91 + 17.5 / 24, 10, 0, "day1", 1], [6.85, 91 + 21.2 / 24, 10, 0, "day1", 1], [6.98, 91 + 23.9 / 24, 10, 0, "day0", 1],
+    [7.02, 116, 10, 9, "dig0"], [7.2, 121, 10, 9, "dig0"], [7.9, 136, 10, 9, "dig1"],
+    [8.25, 148, 10, 16, "end"], [8.9, 168, 10, 17.3, "end"], [10, 168, 10, 17.3, "end"],
   ].map(([u, T, x, h, p, day]) => ({ u, T, x, h, p, day: !!day }));
   const ss = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, mv = (a, b, t) => a.map((q, i) => mix(q, b[i], t));
   const at = (u, tall) => {
     let i = 0; while (i < film.length - 2 && film[i + 1].u <= u) i++; const a = film[i], b = film[i + 1], t = Math.max(0, Math.min(1, (u - a.u) / (b.u - a.u))), jump = a.day !== b.day, k = jump ? (t < 0.5 ? 0 : 1) : t, e = jump ? k : ss(t), A = poses[a.p], B = poses[b.p], w = tall ? "tall" : "wide";
-    return { T: mix(a.T, b.T, k), x: mix(a.x, b.x, k), h: mix(a.h, b.h, e), day: jump ? (k ? b.day : a.day) : a.day, cam: mv(A[w][0], B[w][0], e), to: mv(A[w][1], B[w][1], e), fov: mix(A[w][2], B[w][2], e), hz: mix(A[w][3], B[w][3], e), r: (e < 0.5 ? A : B).r, foot: (e < 0.5 ? A : B)[w][1], view: (e < 0.5 ? A : B).view || "all", cut: !!(A.view || B.view) };
+    return { T: mix(a.T, b.T, k), x: mix(a.x, b.x, k), h: mix(a.h, b.h, e), day: jump ? (k ? b.day : a.day) : a.day, cam: mv(A[w][0], B[w][0], e), to: mv(A[w][1], B[w][1], e), fov: mix(A[w][2], B[w][2], e), hz: mix(A[w][3], B[w][3], e), r: (e < 0.5 ? A : B).r, foot: (e < 0.5 ? A : B)[w][1], view: (e < 0.5 ? A : B).view || "all", cut: A.view === "cut" || B.view === "cut" };
   };
   // Ставит камеру по сценарию. Внизу телефона и слева на компьютере лежит карточка с текстом, поэтому сцена сдвинута от неё
   const LIFT = 0.05, aimed = V();

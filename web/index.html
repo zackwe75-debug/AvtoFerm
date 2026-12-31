@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Автоферма: огород и картофель</title>
-<meta name="claude:search" content="Сайт автоматической фермы на сезон 2027 года: огород на 12 грядок из тёплых баков и картофельное поле прямо из скважины. 3D-симуляция сезона прокруткой, вероятностный прогноз погоды, расчёт воды, соли и урожая. Каталог из 74 покупок плитками: рисунок, запрос для Pinduoduo на китайском с копированием одной кнопкой, отметка «куплено». Стройка по шагам с отметками «сделано», замеры скважины и заметки.">
+<meta name="claude:search" content="Сайт автоматической фермы на сезон 2027 года: огород на 12 грядок и микро ферма у дома из тёплых баков, картофельное поле прямо из скважины. 3D-симуляция сезона прокруткой и видео, вероятностный прогноз погоды, расчёт воды, соли и урожая. Каталог из 81 покупки плитками: рисунок, запрос для Pinduoduo на китайском с копированием одной кнопкой, отметка «куплено». Стройка по шагам с отметками «сделано», замеры скважины и заметки.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Sofia+Sans+Extra+Condensed:wght@800&display=swap">
@@ -23,7 +23,7 @@
 
 <main>
 <section class="view" id="v-farm">
-  <h1 class="vh">Автоферма: огород и картофель, сезон 2027</h1>
+  <h1 class="vh">Автоферма: огород, микро ферма и картофель, сезон 2027</h1>
   <div class="film" id="film">
     <div class="stage" id="stage">
       <picture id="poster"><source media="(orientation:portrait)" srcset="poster-tall.webp"><img src="poster-wide.webp" alt="" width="1440" height="900" fetchpriority="high"></picture>
@@ -31,10 +31,11 @@
     </div>
     <div class="caps">
       <article class="chap" data-c="hero"><div class="card"><p id="herop"></p><div class="btns"><button class="go" id="roll" type="button">Показать сезон</button><a class="alt" href="#buy">Что купить</a></div></div></article>
-      <article class="chap" data-c="build"><div class="card"><h2>Стройка: две недели вдвоём</h2><p>Насос и щит, шланг 32 мм на поле, гребни, капельная лента, баки, грядки, дуги. Каждый слой встаёт на место в свой день.</p><a href="#build">Девять шагов с проверками</a></div></article>
+      <article class="chap" data-c="build"><div class="card"><h2>Стройка: две недели вдвоём</h2><p>Насос и щит, шланг 32 мм на поле, гребни, капельная лента, баки, грядки, дуги, микро ферма у дома. Каждый слой встаёт на место в свой день.</p><a href="#build">Десять шагов с проверками</a></div></article>
       <article class="chap" data-c="plant"><div class="card"><h2 id="c-plant"></h2><p id="c-plantp"></p></div></article>
       <article class="chap" data-c="film"><div class="card"><h2>Плёнка против заморозков</h2><p id="c-filmp"></p></div></article>
       <article class="chap" data-c="cut"><div class="card"><h2>Капля сразу к корням</h2><p id="c-cutp"></p></div></article>
+      <article class="chap" data-c="micro"><div class="card"><h2>Микро ферма у дома</h2><p id="c-microp"></p></div></article>
       <article class="chap long" data-c="day"><div class="card"><h2>Один день в июле</h2><p id="c-dayp"></p></div></article>
       <article class="chap" data-c="dig"><div class="card"><h2>Август: копаем картофель</h2><p id="c-digp"></p></div></article>
       <article class="chap" data-c="fall"><div class="card"><h2 id="c-fall"></h2><p id="c-fallp"></p></div></article>
@@ -52,6 +53,10 @@
       </div></section>
     </div>
   </div>
+  <div class="band" id="farm-video"><div class="in clip">
+    <div><h2>Сезон за минуту</h2><p class="lead">Та же симуляция одним видео: от разметки в апреле до уборки в сентябре. Его можно скачать и отправить.</p><p><a class="go" href="film.mp4" download="avtoferma-2027.mp4">Скачать видео</a></p></div>
+    <video controls playsinline preload="none" poster="poster-tall.webp" src="film.mp4" width="1080" height="1920" aria-label="Видео: сезон 2027 года на трёх участках по расчёту"></video>
+  </div></div>
 </section>
 
 <section class="view" id="v-data" hidden>
@@ -106,7 +111,7 @@
   <div class="band sky slim"><div class="in">
     <h1 class="big">Что купить</h1>
     <p class="count"><b class="num" id="bought">0</b><span id="boughtof"></span></p>
-    <div class="pipe" id="pipe" role="progressbar" aria-label="Куплено" aria-valuemin="0" aria-valuemax="69"><i></i></div>
+    <div class="pipe" id="pipe" role="progressbar" aria-label="Куплено" aria-valuemin="0"><i></i></div>
     <p id="nextbuy"></p>
     <details class="cost"><summary id="moneysum"></summary><ul id="money"></ul><p class="sm">Цены – ориентир: саму площадку я открыть не могу. Картинки – рисунки товара, а не фото продавца.</p></details>
   </div></div>
@@ -123,7 +128,8 @@
   <div class="site"><div class="bstage" id="bstage"><p class="wait">Модель появится, когда загрузится 3D.</p></div><ol class="steps" id="steps"></ol></div>
   <div class="band"><div class="in"><h2>Работы по месяцам</h2><ol class="months" id="months"></ol></div></div>
   <div class="band water"><div class="in"><h2>Проверьте до покупки</h2><ul class="check" id="check"></ul></div></div>
-  <div class="band"><div class="in"><h2>Огород: 12&nbsp;грядок, 3&nbsp;зоны</h2><p class="lead">Томаты, огурцы и перец стоят у дома под общими дугами: там плёнка с мотором. Баки вынесены из тени деревьев на солнце, иначе вода не прогреется.</p><div class="zones" id="zones"></div></div></div>
+  <div class="band"><div class="in"><h2>Огород: 12&nbsp;грядок, 3&nbsp;зоны</h2><p class="lead">Томаты, огурцы и перец стоят в ряду под общими дугами: там плёнка с мотором. Баки вынесены из тени деревьев на солнце, иначе вода не прогреется.</p><div class="zones" id="zones"></div></div></div>
+  <div class="band water"><div class="in"><h2>Микро ферма: 3&nbsp;грядки, 1&nbsp;зона</h2><p class="lead" id="microp"></p><div class="zones" id="microbeds"></div></div></div>
   <div class="band soil"><div class="in"><h2>Как автоматика решает, поливать ли</h2><p class="lead">Работает без сервера. Интернет нужен только для прогноза, пульт открывается в браузере телефона.</p><ul class="flow" id="flow"></ul></div></div>
 </section>
 

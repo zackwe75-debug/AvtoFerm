@@ -16,13 +16,14 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const temp = T => { const d = D(T), t = (T - Math.floor(T)) * 24; if (t < 4.5) { const a = hi(Math.max(0, d - 1)), b = lo(d); return b + (a - b) * (0.5 - 0.5 * Math.cos((4.5 - t) / 13.5 * Math.PI)); } if (t < 15) return lo(d) + (hi(d) - lo(d)) * (0.5 - 0.5 * Math.cos((t - 4.5) / 10.5 * Math.PI)); return lo(d + 1) + (hi(d) - lo(d + 1)) * (0.5 + 0.5 * Math.cos((t - 15) / 13.5 * Math.PI)); };
   const shower = d => { const mm = S.rain[d] / 10; if (mm < 0.4) return null; const a = 11 + 9 * hash(d + sc * 31), b = Math.min(23.5, a + 0.7 + Math.sqrt(mm) * 0.7); return [a, b, mm]; };
   const raining = T => { const r = shower(D(T)), t = (T - Math.floor(T)) * 24; return r && t > r[0] && t < r[1] ? cl(r[2] / (r[1] - r[0]) / 4, 0.2, 1) * ease(Math.min(t - r[0], r[1] - t) * 4) : 0; };
-  // Зоны 0-2 огород, 3-6 картофель, 7 баки: [начало, конец] в часах
+  // Зоны 0-2 огород, 3-6 картофель, 7 баки, 8 микро ферма (сразу после огорода): [начало, конец] в часах
   const plan = d => {
-    const out = [], p = S.pot[d] / 100, g = S.gar[d] / 1000, GAP = 1 / 60; let t = start; // насос между зонами минуту стоит
+    const out = [], p = S.pot[d] / 100, g = S.gar[d] / 1000, m = S.mic[d] / 1000, GAP = 1 / 60; let t = start; // насос между зонами минуту стоит
     for (let z = 3; z < 7; z++) { const m = W.minutes[z] * p / W.peak_pot; out[z] = m > 1 ? [t, t += m / 60] : null; t += GAP; }
     t = Math.max(19, t);
     for (let z = 0; z < 3; z++) { const m = W.minutes[z] * g / W.peak_gar; out[z] = m > 1 ? [t, t += m / 60] : null; t += GAP; }
-    out[7] = g > 0.01 ? [t, t + g * 1000 / 20 / 60] : null; return out;
+    { const q = F.micro.min * m / F.micro.peak; out[8] = q > 1 ? [t, t += q / 60] : null; t += GAP; }
+    out[7] = g + m > 0.01 ? [t, t + (g + m) * 1000 / 20 / 60] : null; return out;
   };
   // Сколько литров каждой капельницы ещё держится в земле у поверхности
   const held = (z, T) => { let q = 0; const d = D(T), t = (T - Math.floor(T)) * 24; for (let i = 0; i < 5 && d - i >= 0; i++) { const r = plan(d - i)[z]; if (!r) continue; const now = t + 24 * i, a = cl(now - r[0], 0, r[1] - r[0]); if (a <= 0) continue; q += 1.38 * a * Math.exp(-Math.max(0, now - r[1]) / 20); } return q; };
@@ -133,7 +134,8 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const goods = [
     ["Картофель ранний", 0, 150, 0.062, ["#c79a5b", "#b88848", "#d4ab6e"], [1.25, 0.88, 1]], ["Томат ранний, под дугами", 1, 48, 0.042, ["#d9301f", "#c92a1c", "#e2492c"], [1, 0.9, 1]],
     ["Огурец, под дугами", 1, 26, 0.034, ["#3d7a2c", "#4b8a36"], [1.9, 0.85, 0.85]], ["Перец, под дугами", 1, 14, 0.046, ["#e8a512", "#d9641c"], [0.95, 1.15, 0.95]], ["Капуста ранняя", 1, 7, 0.105, ["#b9d9a4", "#a9cf97"], [1, 0.9, 1]],
-    ["Брокколи", 1, 7, 0.07, ["#3c7a3f", "#4a8a4a"], [1.1, 0.8, 1.1]], ["Кабачок", 1, 7, 0.056, ["#6fa03a", "#86b04c"], [2, 0.85, 0.85]], ["Морковь", 1, 24, 0.03, ["#ef7d1a", "#e06c12"], [2.1, 0.8, 0.8]], ["Свёкла", 1, 15, 0.05, ["#7a1c44", "#8e2048"], [1, 0.95, 1]], ["Лук из севка", 1, 24, 0.037, ["#d2a24c", "#c48f3a"], [1, 0.9, 1]],
+    ["Брокколи", 1, 7, 0.07, ["#3c7a3f", "#4a8a4a"], [1.1, 0.8, 1.1]], ["Кабачок", 1, 7, 0.056, ["#6fa03a", "#86b04c"], [2, 0.85, 0.85]], ["Морковь", 1, 24, 0.03, ["#ef7d1a", "#e06c12"], [2.1, 0.8, 0.8]], ["Тыква", 1, 4, 0.1, ["#d9771e", "#cf6a16"], [1, 0.78, 1]], ["Баклажан, под дугами", 1, 9, 0.05, ["#3a1a47", "#4b2458"], [1.8, 0.9, 0.9]], ["Кукуруза сахарная", 1, 12, 0.04, ["#e9c23a", "#dfb52e"], [2.3, 0.8, 0.8]],
+    ["Свёкла", 1, 15, 0.05, ["#7a1c44", "#8e2048"], [1, 0.95, 1]], ["Лук из севка", 1, 24, 0.037, ["#d2a24c", "#c48f3a"], [1, 0.9, 1]],
   ];
   const BIN = [0.98, 0.52, 0.72], crate = new THREE.Group(), org = farm.P(farm.crate), BN = goods.reduce((a, g) => a + g[2], 0);
   crate.position.copy(org); crate.rotation.y = farm.uAng; farm.groups.land.add(crate);
@@ -143,7 +145,7 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const bm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: "#fff", roughness: 0.55 }), BN); bm.castShadow = bm.receiveShadow = true; bm.frustumCulled = false; crate.add(bm);
   const B = [], qd = new THREE.Quaternion(), ax = V(), O = new THREE.Object3D(); let awake = 0;
   goods.forEach((g, gi) => { for (let i = 0; i < g[2]; i++) { const r = g[3] * (0.86 + Math.random() * 0.3); B.push({ g: gi, i, bin: g[1], r, s: g[5], on: false, p: V(0, -9, 0), v: V(), q: new THREE.Quaternion().random(), still: 0 }); bm.setColorAt(B.length - 1, C(g[4][i % g[4].length])); } });
-  const share = (name, T) => { const c = S.crops[name], f = farm.heat(sc, name, T), a = c.a / 100; if (T > c.e + 2.5) return c.q / 100; if (["Картофель ранний", "Капуста ранняя", "Брокколи", "Морковь", "Свёкла", "Лук из севка"].includes(name)) return c.q / 100 * cl((T - c.e) / 2.5, 0, 1); return f < a ? 0 : c.q / 100 * cl((f - a) / (1 - a), 0, 1); };
+  const share = (name, T) => { const c = S.crops[name], f = farm.heat(sc, name, T), a = c.a / 100; if (T > c.e + 2.5) return c.q / 100; if (["Картофель ранний", "Капуста ранняя", "Брокколи", "Морковь", "Свёкла", "Лук из севка", "Тыква", "Кукуруза сахарная", "Чеснок яровой", "Редис"].includes(name)) return c.q / 100 * cl((T - c.e) / 2.5, 0, 1); return f < a ? 0 : c.q / 100 * cl((f - a) / (1 - a), 0, 1); };
   const bodies = (T, dt, real) => {
     let drop = Math.ceil(real * 45); const want = goods.map(g => Math.round(g[2] * share(g[0], T)));
     for (const b of B) { const need = b.i < want[b.g]; if (b.on && !need) { b.on = false; b.p.y = -9; awake = 40; } else if (!b.on && need && drop > 0) { drop--; b.on = true; b.still = 0; awake = 60; b.p.set(cx(b.bin) + (Math.random() - 0.5) * 0.4, 1.15 + Math.random() * 0.55, (Math.random() - 0.5) * 0.3); b.v.set((Math.random() - 0.5) * 0.4, -0.5, (Math.random() - 0.5) * 0.4); } }
@@ -195,8 +197,8 @@ window.liveFarm = function (THREE, F, farm, scene) {
     tubers.forEach(t => { const g = alive ? Math.max(0.22, ease((f - 0.38) / 0.55)) : 0.0001; const s = t.userData.k * (f < 0.38 && alive ? 0.5 : g); t.scale.set(s * 1.25, s * 0.9, s); t.visible = alive && (f > 0.34); });
     const r = cut.userData.root, g = alive ? ease(f / 0.55) : 0; r.scale.set(1, 1, 1); r.visible = g > 0.05; r.material.opacity = g; r.material.transparent = g < 0.99;
     for (const [t, src] of cut.userData.tops) { t.visible = k > 0; t.scale.setScalar(Math.max(0.01, k)); t.material.color.copy(src.material.color); }
-    cutU.r.value = radius(held(lit >= 3 ? lit : 3, T)) * 1.15; cutU.salt.value = cl(S.ece[D(T)] / 100 / 2.6, 0, 1);
-    if (on && now.zone >= 3) { cutDrop += dt * 7.7; while (cutDrop > 1) { cutDrop--; for (const X of [-0.305, 0.445]) { const p = cut.localToWorld(V(X, 0.213, 0.012)), i = spray(p.x, p.y, p.z, 0, 0, 0, p.y - 0.034); sv[i].again = 0; } } } // 1,38 л/ч - это почти 8 капель в секунду
+    cutU.r.value = radius(held(lit >= 3 && lit < 7 ? lit : 3, T)) * 1.15; cutU.salt.value = cl(S.ece[D(T)] / 100 / 2.6, 0, 1);
+    if (on && now.zone >= 3 && now.zone < 7) { cutDrop += dt * 7.7; while (cutDrop > 1) { cutDrop--; for (const X of [-0.305, 0.445]) { const p = cut.localToWorld(V(X, 0.213, 0.012)), i = spray(p.x, p.y, p.z, 0, 0, 0, p.y - 0.034); sv[i].again = 0; } } } // 1,38 л/ч - это почти 8 капель в секунду
   };
 
   // ---------- Кадр ----------
@@ -206,22 +208,22 @@ window.liveFarm = function (THREE, F, farm, scene) {
   const frame = (T, dt, fast, view, target, noon) => {
     const d = D(T), hr = fast ? noon || 10.5 : (T - Math.floor(T)) * 24, p = plan(d), mm = S.rain[d] / 10; farm.u.t.value += dt;
     let zone = -1, on = {}, fill = false;
-    if (fast) { for (let z = 0; z < 7; z++) if (p[z]) on[z] = 1; fill = !!p[7]; } else for (let z = 0; z < 8; z++) if (p[z] && hr >= p[z][0] && hr < p[z][1]) { if (z === 7) fill = true; else { on[z] = 1; zone = z; } }
+    if (fast) { for (let z = 0; z < 9; z++) if (p[z] && z !== 7) on[z] = 1; fill = !!p[7]; } else for (let z = 0; z < 9; z++) if (p[z] && hr >= p[z][0] && hr < p[z][1]) { if (z === 7) fill = true; else { on[z] = 1; zone = z; } }
     const wet = fast ? (mm > 1.5 ? cl(mm / 9, 0.25, 1) : 0) : raining(T), cloud = fast ? cl(0.12 + mm / 9 + 0.25 * hash(d), 0, 1) : (() => { const r = shower(d), b = 0.1 + 0.3 * hash(d + 5); return r ? Math.max(b, 0.95 * ease((hr - r[0] + 2.2) / 2) * ease((r[1] + 2 - hr) / 2)) : b; })();
     cloudS += (cloud - cloudS) * Math.min(1, dt * 2.5);
     light(fast ? T : d, hr, cloudS);
     const breeze = 0.16 + 0.3 * hash(Math.floor(T * 4)) * 0.4 + 0.42 * wet; blow(farm.u.t.value, Math.min(dt, 0.05), breeze); sky.material.uniforms.uT.value = farm.u.t.value;
-    water(Math.min(dt, 0.05), wet, target, view === "cut" || view === "pump" || view === "well" || view === "crop" ? 16 : 40);
+    water(Math.min(dt, 0.05), wet, target, view === "cut" || view === "pump" || view === "well" || view === "crop" || view === "micro" ? 16 : 40);
     // Земля темнеет от дождя и сохнет за день
     let wetness = 0; for (let i = 0; i < 3 && d - i >= 0; i++) { const r = shower(d - i); if (!r) continue; const t = (T - Math.floor(T)) * 24 + 24 * i; if (fast && !i) { wetness = Math.max(wetness, cl(r[2] / 8, 0, 0.9)); continue; } if (t > r[0]) wetness = Math.max(wetness, cl(r[2] / 6, 0, 1) * ease((t - r[0]) * 2) * Math.exp(-Math.max(0, t - r[1]) / 14)); }
     farm.u.rain.value += (wetness * 0.85 - farm.u.rain.value) * Math.min(1, dt * 4);
-    for (let z = 0; z < 7; z++) { const m = z < 3 ? farm.soil.bed[z] : farm.soil.ridge[z - 3], q = radius(held(z, fast ? d + 0.92 : T)); m.userData.front.value += (Math.min(z < 3 ? 0.2 : 0.3, q) - m.userData.front.value) * Math.min(1, dt * (fast ? 5 : 9)); }
+    for (let z = 0; z < 9; z++) { if (z === 7) continue; const bed = z < 3 || z === 8, m = z === 8 ? farm.soil.micro : bed ? farm.soil.bed[z] : farm.soil.ridge[z - 3], q = radius(held(z, fast ? d + 0.92 : T)); m.userData.front.value += (Math.min(bed ? 0.2 : 0.3, q) - m.userData.front.value) * Math.min(1, dt * (fast ? 5 : 9)); }
     const set = (k, v) => { const m = farm.flow[k]; if (m) m.userData.on.value += ((v ? 1 : 0) - m.userData.on.value) * Math.min(1, dt * 6); };
-    for (let z = 0; z < 3; z++) set("g" + z, on[z]); for (let z = 0; z < 4; z++) set("f" + z, on[z + 3]);
-    const pot = on[3] || on[4] || on[5] || on[6], gar = on[0] || on[1] || on[2]; set("hose", pot); set("tank", fill); set("well", pot || fill); set("pump", gar);
+    for (let z = 0; z < 3; z++) set("g" + z, on[z]); set("m", on[8]); for (let z = 0; z < 4; z++) set("f" + z, on[z + 3]);
+    const pot = on[3] || on[4] || on[5] || on[6], gar = on[0] || on[1] || on[2] || on[8]; set("hose", pot); set("tank", fill); set("well", pot || fill); set("pump", gar);
     farm.needles.forEach((n, i) => { const a = -2.2 * ([gar, pot || fill, pot][i] ? [0.5, 0.75, 0.42][i] : 0); gaugeRot[i] += (a - gaugeRot[i]) * Math.min(1, dt * 5); n.rotation.z = 1.2 + gaugeRot[i] + (a ? 0.02 * Math.sin(farm.u.t.value * 40) : 0); });
     // Баки: уровень падает во время полива огорода и растёт при наполнении
-    const g = S.gar[d] / 1000 / F.tanks.length, x = !g ? 0 : fast ? 0 : p[0] && hr > p[0][0] ? (hr < p[2][1] ? (hr - p[0][0]) / (p[2][1] - p[0][0]) : hr < p[7][1] ? 1 - cl((hr - p[7][0]) / (p[7][1] - p[7][0]), 0, 1) : 0) : 0, level = 0.88 - g * x;
+    const g = (S.gar[d] + S.mic[d]) / 1000 / F.tanks.length, w = [0, 1, 2, 8].map(z => p[z]).filter(Boolean), a0 = w.length && w[0][0], a1 = w.length && w[w.length - 1][1], x = !w.length ? 0 : fast ? 0 : hr > a0 ? (hr < a1 ? (hr - a0) / (a1 - a0) : hr < p[7][1] ? 1 - cl((hr - p[7][0]) / (p[7][1] - p[7][0]), 0, 1) : 0) : 0, level = 0.88 - g * x;
     farm.tankWater.forEach(w => { w.scale.y = level + (fill ? 0.004 * Math.sin(farm.u.t.value * 9) : 0); });
     if (fill && (view === "pump" || view === "garden" || view === "all")) { jet += dt * 90; const c = F.tanks[0].c; while (jet > 1) { jet--; const a = farm.loc(c, 0.3, 1.2, 0), b = farm.loc(c, 0.3, 0.16 + level, 0); const k = spray(a.x, a.y, a.z, (Math.random() - 0.5) * 0.12, -0.9, (Math.random() - 0.5) * 0.12, b.y); sv[k].again = 1; } }
     // Плёнка: стоит с конца мая, днём открыта, на ночь закрыта

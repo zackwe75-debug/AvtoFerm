@@ -8,12 +8,13 @@
 
   // ---------- Подписи к главам: все числа из расчёта ----------
   const put = (id, s) => { $(id).textContent = s; }, tn = q => n(data.tonnes(q, W.ec), 1);
-  put("herop", `Огород ${n(F.mini.area)} м² и картофель ${n(F.field.area)} м²: полив, плёнка и баки работают по расписанию. Листайте вниз, и пройдёт сезон 2027 года.`);
+  put("herop", `Огород ${n(F.mini.area)} м², микро ферма ${n(F.micro.area)} м² и картофель ${n(F.field.area)} м²: полив, плёнка и баки работают по расписанию. Листайте вниз, и пройдёт сезон 2027 года.`);
   put("c-plant", `Картофель сажаем ${span(...pot.when)}`);
   put("c-plantp", `К этим дням земля на глубине 10 см прогревается до +8 °C. ${n(F.field.plants)} кустов в ${F.field.rows.length} рядах, на каждом ряду своя капельная лента.`);
   put("c-filmp", `Последний заморозок весной обычно около ${date(M.last)}, а в одном сезоне из десяти позже ${date(M.last90)}. Мотор поднимает плёнку, когда под ней +25 °C, и опускает при +17 °C.`);
   put("c-cutp", "Капельница даёт 1,38 литра в час прямо под куст. Проходы остаются сухими, а соль уходит от корней к краям влажного пятна.");
-  put("c-dayp", `С 6:00 поле пьёт прямо из скважины: четыре зоны по очереди, по ${n(W.minutes[3])} минут. В 19:00 огород получает согретую воду из баков, потом баки наполняются на завтра. В 22:00 всё закрыто.`);
+  put("c-microp", `${n(F.micro.area)} м² между улицей и домом: чеснок, редис, а после него фасоль, баклажан под дугами, сахарная кукуруза и тыква. Вода из тех же тёплых баков, свой клапан и свой датчик, до ${n(F.micro.min)} минут в день.`);
+  put("c-dayp", `С 6:00 поле пьёт прямо из скважины: четыре зоны по очереди, по ${n(W.minutes[3])} минут. В 19:00 огород, а за ним микро ферма получают согретую воду из баков, потом баки наполняются на завтра. В 22:00 всё закрыто.`);
   put("c-digp", `По расчёту ${tn(0.5)} т с поля, в восьми сезонах из десяти от ${tn(0.1)} до ${tn(0.9)} т. Томаты, огурцы и перец в это время ещё дают урожай.`);
   put("c-fall", `Насос достать до ${date(M.first)}`);
   put("c-fallp", `Около этого дня бывает первый заморозок, а в одном сезоне из десяти он приходит раньше ${date(M.first10)}. Насос поднять, воду из шлангов слить, ленту свернуть, баки опустошить.`);
@@ -22,9 +23,9 @@
   let sc = 0; // пример погоды на пульте; в прокрутке всегда обычный
   const hiT = (d, s) => (2 * SC[s].t[d] - SC[s].lo[d]) / 10, loT = (d, s) => SC[s].lo[d] / 10;
   const events = SC.map(S => {
-    const L = [], add = (d, t, w, k) => L.push({ d, t, w, n: k }), low = s => s.replace(/, под дугами$/, "").replace("из севка", "").trim().toLowerCase(), by = {}, p = S.crops[pot.name];
+    const L = [], add = (d, t, w, k) => L.push({ d, t, w, n: k }), low = s => s.replace(/, под дугами$/, "").replace(/из севка|яровой|сахарная/, "").trim().toLowerCase(), by = {}, p = S.crops[pot.name];
     const at = (c, f) => { const i = c.f.findIndex(x => x >= f); return i < 0 ? 999 : c.s + i; };
-    for (const name of new Set(F.mini.beds.map(b => b.sim))) { const c = S.crops[name]; (by[c.s] = by[c.s] || []).push(low(name)); if (/Томат|Огурец|Перец|Кабачок/.test(name)) add(at(c, c.a), `Первый урожай: ${low(name)}`, 2); else add(c.e, `Убираем: ${low(name)}`, 2); }
+    for (const name of new Set([...F.mini.beds, ...F.micro.beds].map(b => b.sim))) { const c = S.crops[name]; (by[c.s] = by[c.s] || []).push(low(name)); if (/Томат|Огурец|Перец|Кабачок|Баклажан/.test(name)) add(at(c, c.a), `Первый урожай: ${low(name)}`, 2); else add(c.e, `Убираем: ${low(name)}`, 2); }
     for (const d in by) add(+d, `Сажаем: ${by[d].join(", ")}`, 2);
     add(p.s, `Сажаем картофель, земля ${deg(S.soil[p.s] / 10)}`, 3); add(at(p, 15), "Картофель взошёл", 3); add(at(p, 28), "Ботва 15 см: окучить", 3); add(at(p, 45), "Картофель цветёт", 3); add(at(p, 88), "Ботва желтеет: полив поля выключить", 3); add(p.e, "Копаем картофель", 4);
     add(41, "Ставим плёнку на дуги", 1); add(155, "Плёнку снимаем", 1); add(0, "Готовим участок", 1);
@@ -34,14 +35,15 @@
     return L.sort((a, b) => a.d - b.d || a.w - b.w);
   });
   const eventAt = (d, s) => { let best = null; for (const e of events[s]) if (e.d <= d && e.d > d - (e.n || 4) && (!best || e.w + (e.d - d) * 0.8 >= best.w + (best.d - d) * 0.8)) best = e; return best ? best.t : ""; };
-  const zoneName = z => z < 3 ? `Огород, зона ${z + 1}` : z < 7 ? `Картофель, зона ${z - 2}` : "Баки наполняются";
+  const zoneName = z => z < 3 ? `Огород, зона ${z + 1}` : z === 8 ? "Микро ферма" : z < 7 ? `Картофель, зона ${z - 2}` : "Баки наполняются";
+  const fromTanks = z => z < 3 || z === 8, lpm = z => z === 8 ? F.micro.flow / 60 : z < 7 ? W.flow[z] / 60 : NEED;
   const nowOn = (plan, h) => plan ? plan.findIndex(r => r && h >= r[0] && h < r[1]) : -1;
   const dayEvent = (life, h) => { const z = nowOn(life.plan(life.now.d), h); return z >= 0 ? zoneName(z) : life.now.wet > 0.1 ? "Идёт дождь" : life.now.e < -4 ? "Ночь: клапаны закрыты" : life.now.d > 40 && life.now.d < 155 ? (life.now.open ? "Плёнка открыта, грядки проветриваются" : "Плёнка закрыта, под ней теплее") : ""; };
 
   // ---------- Пульт ----------
   const note = { "Обычный": "ближе всего к середине", "Холодный": "поздние заморозки и прохладное лето", "Жаркий": "рано тепло, мало дождя" };
   let mode = "season", day = 91, hour = 7, T = 91, view = "all", playing = false;
-  const kgOf = (life, t) => { let g = 0; for (const b of F.mini.beds) g += b.kg * life.share(b.sim, t) * data.saltK(crop(b.sim), data.ec()); return [pot.kg * F.field.crop_m2 * life.share(pot.name, t) * data.saltK(pot, data.ec()), g]; };
+  const kgOf = (life, t) => { let g = 0; for (const b of [...F.mini.beds, ...F.micro.beds]) g += b.kg * life.share(b.sim, t) * data.saltK(crop(b.sim), data.ec()); return [pot.kg * F.field.crop_m2 * life.share(pot.name, t) * data.saltK(pot, data.ec()), g]; };
   const strip = () => {
     const S = SC[sc], N = LAST + 1, y = t => 40 - (t + 6) / 46 * 38; let up = "", dn = "", o = "";
     for (let d = 0; d < N; d++) { up += `${d ? "L" : "M"}${d} ${y(hiT(d, sc)).toFixed(1)}`; dn = `L${d} ${y(loT(d, sc)).toFixed(1)}` + dn; }
@@ -51,16 +53,16 @@
   };
   // Строки под ползунками; возвращает короткую подпись события
   const readout = life => {
-    const d = cl(Math.floor(mode === "season" ? T : day), 0, LAST), S = SC[sc], p = S.pot[d] / 100, g = S.gar[d], pl = life && life.plan(d);
+    const d = cl(Math.floor(mode === "season" ? T : day), 0, LAST), S = SC[sc], p = S.pot[d] / 100, g = S.gar[d] + S.mic[d], pl = life && life.plan(d);
     $("dayname").textContent = named(d); $("dayout").textContent = `ночью ${deg(loT(d, sc))}, днём ${deg(hiT(d, sc))}`;
     if (mode === "season") {
-      const h = life ? kgOf(life, T) : [0, 0], w = p || g ? `Полив: ${[p ? `картофель ${n(p, 1)} м³` : "", g ? `огород ${n(g)} л` : ""].filter(Boolean).join(", ")}.` : "Полив не нужен.";
-      $("now").textContent = `${w} Собрано: картофель ${h[0] >= 1000 ? n(h[0] / 1000, 1) + " т" : n(Math.round(h[0] / 10) * 10) + " кг"}, огород ${n(Math.round(h[1]))} кг.`;
-      return life && T >= LAST ? `Сезон окончен: картофель ${n(h[0] / 1000, 1)} т, огород ${n(h[1])} кг` : eventAt(d, sc);
+      const h = life ? kgOf(life, T) : [0, 0], w = p || g ? `Полив: ${[p ? `картофель ${n(p, 1)} м³` : "", g ? `грядки ${n(g)} л` : ""].filter(Boolean).join(", ")}.` : "Полив не нужен.";
+      $("now").textContent = `${w} Собрано: картофель ${h[0] >= 1000 ? n(h[0] / 1000, 1) + " т" : n(Math.round(h[0] / 10) * 10) + " кг"}, с грядок ${n(Math.round(h[1]))} кг.`;
+      return life && T >= LAST ? `Сезон окончен: картофель ${n(h[0] / 1000, 1)} т, с грядок ${n(h[1])} кг` : eventAt(d, sc);
     }
     $("hourname").textContent = clock(hour); $("hourout").textContent = life ? `сейчас ${deg(life.now.air === undefined ? life.temp(day + hour / 24) : life.now.air)}` : "";
     const z = nowOn(pl, hour), next = pl ? pl.map((r, i) => [r, i]).filter(x => x[0] && x[0][0] > hour).sort((a, b) => a[0][0] - b[0][0])[0] : null;
-    $("now").textContent = z >= 0 ? `${zoneName(z)}: до ${clock(pl[z][1])}, ${n(z < 7 ? W.flow[z] / 60 : NEED)} л/мин. ${z < 3 ? "Вода тёплая, из баков." : "Вода прямо из скважины."}` : next ? `Клапаны закрыты. Дальше ${zoneName(next[1]).toLowerCase()} в ${clock(next[0][0])}.` : p || g ? "На сегодня полив закончен." : "Земля влажная: сегодня полив не нужен.";
+    $("now").textContent = z >= 0 ? `${zoneName(z)}: до ${clock(pl[z][1])}, ${n(lpm(z))} л/мин. ${fromTanks(z) ? "Вода тёплая, из баков." : "Вода прямо из скважины."}` : next ? `Клапаны закрыты. Дальше ${zoneName(next[1]).toLowerCase()} в ${clock(next[0][0])}.` : p || g ? "На сегодня полив закончен." : "Земля влажная: сегодня полив не нужен.";
     return life ? dayEvent(life, hour) : "";
   };
   const tip = () => { $("tip").textContent = mode === "season" ? `${SC[sc].name} год: ${note[SC[sc].name]}. Это пример, а не прогноз по дням. Синие черты под шкалой – заморозки.` : "Расписание то же, что заложено в контроллер."; };
@@ -95,14 +97,14 @@
     const ctl = new T3.OrbitControls(cam, el); ctl.maxPolarAngle = 87 * k; ctl.minDistance = 1.3; ctl.maxDistance = 140; ctl.zoomSpeed = 0.7; ctl.enablePan = false; ctl.enableDamping = !calm; ctl.dampingFactor = 0.08; ctl.autoRotateSpeed = 0.35; ctl.enabled = false;
     // Страницу листают пальцем по вертикали, модель крутят по горизонтали, два пальца меняют масштаб. Колесо листает страницу, пока модель не выбрана щелчком
     box.addEventListener("wheel", e => { if (!e.ctrlKey && document.activeElement !== el) e.stopPropagation(); }, { capture: true });
-    el.setAttribute("role", "img"); el.setAttribute("aria-label", "Трёхмерная модель огорода, картофельного поля, скважины и баков"); el.tabIndex = 0; el.style.touchAction = "pan-y"; box.append(el);
+    el.setAttribute("role", "img"); el.setAttribute("aria-label", "Трёхмерная модель огорода, микро фермы, картофельного поля, скважины и баков"); el.tabIndex = 0; el.style.touchAction = "pan-y"; box.append(el);
 
     // ---------- Подписи на модели ----------
     const A = farm.anchors, L = life.anchors, nick = { "Салат, укроп, кинза": "Салат, зелень", "Перец сладкий": "Перец", "Томат ранний": "Томат", "Томат черри": "Томат" }, on = (g, x, y, z) => farm.loc(g, x, y, z);
     const tags = [
-      ...A.beds.map(b => ({ v: ["garden"], t: nick[b.name] || b.name, p: () => b.p, z: b.zone - 1, s: 7 })), ...A.zones.map((p, i) => ({ v: ["field", "top"], t: `Картофель ${i + 1}`, p: () => p, z: 3 + i, s: 3 })),
+      ...A.beds.map(b => ({ v: ["garden"], t: nick[b.name] || b.name, p: () => b.p, z: b.zone - 1, s: 7 })), ...A.micro.map(b => ({ v: ["micro"], t: b.name, p: () => b.p, z: 8, s: 8, when: b.crop })), ...A.zones.map((p, i) => ({ v: ["field", "top"], t: `Картофель ${i + 1}`, p: () => p, z: 3 + i, s: 3 })),
       { v: ["all"], t: "Огород", p: () => A.beds[5].p, s: 6 }, { v: ["all"], t: "Картофель", p: () => A.zones[1].clone().lerp(A.zones[2], 0.5), s: 3 },
-      { v: ["all", "garden", "top"], t: "Баки", p: () => A.tank, s: 5, z: 7 }, { v: ["all", "field", "top"], t: "Скважина", p: () => A.well, s: 1 }, { v: ["field", "top"], t: "Шланг 32 мм", p: () => A.hose, s: 2 }, { v: ["field"], t: "Клапаны поля", p: () => A.nodeB, s: 2 }, { v: ["garden"], t: "Плёнка", p: () => A.tunnel, s: 7 },
+      { v: ["all", "garden", "top"], t: "Баки", p: () => A.tank, s: 5, z: 7 }, { v: ["all", "top"], t: "Микро ферма", p: () => A.microC, s: 8, z: 8 }, { v: ["all", "field", "top"], t: "Скважина", p: () => A.well, s: 1 }, { v: ["field", "top"], t: "Шланг 32 мм", p: () => A.hose, s: 2 }, { v: ["field"], t: "Клапаны поля", p: () => A.nodeB, s: 2 }, { v: ["garden"], t: "Плёнка", p: () => A.tunnel, s: 7 },
       ...[["Насос внутри", 0.08, 0.45, 0, 1], ["Обратный клапан", -0.18, 0.88, 0, 1], ["Фильтр и манометр", -0.5, 0.98, 0, -1], ["Регулятор", -0.75, 0.55, 0, -1]].map(a => ({ v: ["well"], t: a[0], p: () => on(F.well, a[1], a[2], a[3]), s: 1, side: a[4] })), { v: ["well"], t: "Щит", p: () => A.shield, s: 1 },
       { v: ["pump"], t: "Баки, 2 м³", p: () => A.tank, s: 5, z: 7 }, ...[["Насос 24 В", -0.32, 0.25, -0.45, -1], ["Фильтр", 0.05, 0.62, -0.26, 1], ["Клапаны огорода", 0.2, 0.2, 0.6, 1]].map(a => ({ v: ["pump"], t: a[0], p: () => on(F.node_a, a[1], a[2], a[3]), s: 5, side: a[4] })),
       { v: ["cut"], t: "Капельная лента", p: L.cutTube, side: 1 }, { v: ["cut"], t: "Клубни", p: L.cutTuber, side: 1 }, { v: ["cut"], t: "Соль уходит к краю", p: L.cutWet, side: -1 }, { v: ["cut"], t: "Глубина 45 см", p: L.cutLow, below: 1 },
@@ -113,6 +115,7 @@
       tagged = true; const used = [[0, 0, 200, free.top]];
       for (const o of zoneNow < 0 ? tags : [...tags].sort((a, b) => (b.z === zoneNow) - (a.z === zoneNow))) {
         let show = o.v.includes(view) && (o.s === undefined || o.s < built);
+        if (show && o.when && where === "lab") { const c = SC[scNow].crops[o.when], t = mode === "season" ? T : day; show = t >= c.s - 3 && t <= c.e + 6; } // редис и фасоль растут на одном месте по очереди
         if (show) {
           q.copy(o.p()).project(cam); const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h; o.w = o.w || o.el.offsetWidth;
           if (q.z > 1 || y < free.y0 || y > free.y1 || x < (free.x0 || 0) + 8 || x > w - 8) show = false;
@@ -126,8 +129,8 @@
     const untag = () => { if (!tagged) return; tagged = false; for (const o of tags) o.el.style.visibility = "hidden"; };
 
     // ---------- Камера пульта и стройки ----------
-    const focus = Object.assign({}, farm.focus, life.focus), fitK = { all: 1.24, garden: 1.18, field: 1.3, well: 0.95, pump: 0.95, cut: 1.12, crop: 1, top: 1.2 }, sunR = { pump: 6, well: 5, cut: 3.5, crop: 4, garden: 19, field: 25 };
-    const dirs = wide => ({ all: wide ? [-0.8, 0.4, 0.5] : [-0.34, 0.62, 0.8], garden: wide ? [-0.75, 0.62, 0.3] : [-0.3, 0.85, 0.8], field: wide ? [-0.45, 0.42, 0.85] : [-0.35, 0.6, 0.9], well: [-0.9, 0.42, 0.5], pump: [-0.85, 0.5, -0.4], cut: [0.3, 0.2, -0.95], crop: [-0.7, 0.62, 0.55], top: wide ? [-0.001, 1, 0] : [0, 1, 0.001] });
+    const focus = Object.assign({}, farm.focus, life.focus), fitK = { all: 1.24, garden: 1.18, micro: 1.12, field: 1.3, well: 0.95, pump: 0.95, cut: 1.12, crop: 1, top: 1.2 }, sunR = { pump: 6, well: 5, cut: 3.5, crop: 4, garden: 19, micro: 10, field: 25 };
+    const dirs = wide => ({ all: wide ? [-0.8, 0.4, 0.5] : [-0.34, 0.62, 0.8], garden: wide ? [-0.75, 0.62, 0.3] : [-0.3, 0.85, 0.8], micro: wide ? [-0.62, 0.62, -0.75] : [-0.3, 0.8, -0.8], field: wide ? [-0.45, 0.42, 0.85] : [-0.35, 0.6, 0.9], well: [-0.9, 0.42, 0.5], pump: [-0.85, 0.5, -0.4], cut: [0.3, 0.2, -0.95], crop: [-0.7, 0.62, 0.55], top: wide ? [-0.001, 1, 0] : [0, 1, 0.001] });
     let where = "film", anim = null, auto = true, lift = 0, U = 0, X = 0, blend = null, dirty = true, grown = -9, scNow = 0, shadeAt = 0, hudAt = 0, slow = 0, fast = 0, resized = true, last = performance.now(), queued = 0, frames = 40, idle = 0, shown = false, first = true;
     const side = () => innerWidth >= 900, room = () => Math.max(120, h - lift * 2 * h), go = (v, now) => {
       view = v; const [c, d] = focus[v === "top" ? "all" : v], a = w / room(), fit = (a < 1 ? Math.min(1.9, (v === "pump" ? 1.3 : v === "garden" ? 1.55 : fitK[v]) / a) : v === "all" ? 1.04 : 1) * h / room() * (where === "lab" && !side() ? 0.86 : 1);
@@ -136,7 +139,7 @@
     };
     const fly = now => { if (!anim) return; const t = Math.min(1, (now - anim.t) / anim.ms), e = t * t * (3 - 2 * t); ctl.target.lerpVectors(anim.a, anim.b, e); cam.position.lerpVectors(anim.c, anim.d, e); cam.fov = anim.f + (36 - anim.f) * e; if (t === 1) anim = null; };
     const setScene = i => { if (i === scNow) return; scNow = i; life.setScene(i); grown = -9; dirty = true; };
-    const directors = { season: [[0, "all"], [21, "garden"], [29, "field"], [45, "garden"], [58, "field"], [70, "cut"], [84, "all"], [96, "garden"], [108, "cut"], [118, "crop"], [131, "garden"], [146, "crop"], [161, "all"]], day: [[0, "all"], [5.3, "well"], [6.6, "field"], [8.4, "cut"], [10.5, "garden"], [13.2, "all"], [18.4, "pump"], [19.6, "garden"], [20.4, "pump"], [21, "garden"], [22.3, "all"]] };
+    const directors = { season: [[0, "all"], [21, "garden"], [29, "field"], [45, "garden"], [58, "field"], [70, "cut"], [84, "all"], [96, "garden"], [102, "micro"], [108, "cut"], [118, "crop"], [131, "garden"], [146, "crop"], [161, "all"]], day: [[0, "all"], [5.3, "well"], [6.6, "field"], [8.4, "cut"], [10.5, "garden"], [13.2, "all"], [18.4, "pump"], [19.6, "garden"], [20.35, "micro"], [20.8, "pump"], [21.4, "garden"], [22.3, "all"]] };
     const direct = () => { if (!auto || !playing) return; const x = mode === "season" ? T : hour; let v = "all"; for (const [a, b] of directors[mode]) if (x >= a) v = b; if (v !== view) go(v); };
 
     // ---------- Три способа показать сцену ----------
@@ -145,9 +148,9 @@
       film(dt) {
         const u = Math.min(spot(), LAB - 0.001); U += (u - U) * (calm || Math.abs(u - U) > 1.3 ? 1 : 1 - Math.exp(-dt * 7)); const s = cine.at(U, w < h), t = cine.shoot(cam, s, w, h);
         if (blend) { blend.k = Math.min(1, blend.k + dt / 0.9); const e = blend.k * blend.k * (3 - 2 * blend.k); cam.position.lerpVectors(blend.p, cam.position, e); t.lerpVectors(blend.t, t, e); cam.lookAt(t); cam.updateMatrixWorld(); if (blend.k === 1) blend = null; }
-        if (farm.assemble(s.x)) { dirty = true; grown = -9; } view = s.view; farm.rows.visible = true; life.cut.visible = s.cut; life.crate.visible = s.x >= 9;
+        if (farm.assemble(s.x)) { dirty = true; grown = -9; } view = s.view; farm.rows.visible = true; life.cut.visible = s.cut; life.crate.visible = s.x >= 10;
         cine.box(cam, ...cine.place(w < h), calm ? 0 : 0.25); cine.say(U < 0.28 ? "Автоферма" : s.day ? (x => `${Math.floor(x)}:${x % 1 ? "30" : "00"}`)(Math.floor((s.T % 1) * 48 + 0.02) / 2) : named(s.T), first || calm); cine.tick(dt); text(1);
-        return { t: s.T, quick: !s.day, target: t, noon: s.h, r: s.r, at: V(s.foot[0], 0, s.foot[1]), msg: () => U < 0.28 || (U > 7.95 && U < 8) ? "" : s.day ? dayEvent(life, (s.T % 1) * 24) : eventAt(Math.floor(s.T), 0) };
+        return { t: s.T, quick: !s.day, target: t, noon: s.h, r: s.r, at: V(s.foot[0], 0, s.foot[1]), msg: () => U < 0.28 || (U > LAB - 0.05) ? "" : s.day ? dayEvent(life, (s.T % 1) * 24) : eventAt(Math.floor(s.T), 0) };
       },
       lab(dt, now, real) {
         if (playing) {
@@ -156,7 +159,7 @@
           direct();
         }
         const aside = side(); lift += ((aside ? 0 : covered() / h / 2) - lift) * (calm ? 1 : 0.2); fly(now); ctl.autoRotate = playing && auto && !anim && !calm && view !== "cut"; ctl.update(); cam.aspect = w / h; cam.setViewOffset(w, h, aside ? -Math.min(0.2 * w, 250) : 0, lift * h, w, h); cam.updateMatrixWorld(); text(0);
-        return { t: mode === "season" ? T : day + Math.min(hour, 23.99) / 24, quick: mode === "season", target: ctl.target, r: sunR[view] || 44, at: focus[view === "top" ? "all" : view][0], tags: 9, free: { top: aside ? 180 : 70, y0: aside ? 70 : 4, y1: aside ? h - 20 : h - covered() - 40, x0: aside ? panel.getBoundingClientRect().right : 0 }, msg: () => readout(life) };
+        return { t: mode === "season" ? T : day + Math.min(hour, 23.99) / 24, quick: mode === "season", target: ctl.target, r: sunR[view] || 44, at: focus[view === "top" ? "all" : view][0], tags: 10, free: { top: aside ? 180 : 70, y0: aside ? 70 : 4, y1: aside ? h - 20 : h - covered() - 40, x0: aside ? panel.getBoundingClientRect().right : 0 }, msg: () => readout(life) };
       },
       build(dt, now) {
         const line = innerWidth < 900 ? bstage.getBoundingClientRect().bottom + 110 : innerHeight * 0.5; let x = 0; steps.forEach((li, i) => { const r = li.getBoundingClientRect(); if (r.top < line) x = i + cl((line - r.top) / Math.min(r.height, 280), 0, 1); });
@@ -176,7 +179,7 @@
     const turn = to => { // смена режима: камера перелетает, а не прыгает
       if (to === where) return; const was = where; where = to; ctl.enabled = to !== "film"; $("hud").hidden = to !== "lab"; untag(); grown = -9; dirty = true; anim = null;
       if (to === "film") { playing = false; label(); blend = was === "lab" ? { k: 0, p: cam.position.clone(), t: ctl.target.clone() } : null; setScene(0); farm.rows.visible = true; }
-      else { const s = cine.at(U, w < h); if (was === "film") { const d = cam.position.distanceTo(focus.all[0]); ctl.target.copy(cam.position).add(cam.getWorldDirection(q).multiplyScalar(Math.min(d, 60))); } if (to === "lab") { farm.assemble(9); life.crate.visible = true; setScene(sc); lift = side() ? 0 : covered() / h / 2; go("all"); } else { setScene(0); steps.at = -1; X = 0; } }
+      else { const s = cine.at(U, w < h); if (was === "film") { const d = cam.position.distanceTo(focus.all[0]); ctl.target.copy(cam.position).add(cam.getWorldDirection(q).multiplyScalar(Math.min(d, 60))); } if (to === "lab") { farm.assemble(10); life.crate.visible = true; setScene(sc); lift = side() ? 0 : covered() / h / 2; go("all"); } else { setScene(0); steps.at = -1; X = 0; } }
     };
     const frame = now => {
       queued = 0; if (!shown || document.hidden) return;
@@ -208,7 +211,7 @@
     };
 
     // ---------- Кнопки пульта ----------
-    $("views").innerHTML = [["all", "Обе фермы"], ["garden", "Огород"], ["field", "Картофель"], ["cut", "Под землёй"], ["crop", "Урожай"], ["well", "Скважина"], ["pump", "Баки"], ["top", "Сверху"]].map(v => `<button type="button" data-v="${v[0]}">${v[1]}</button>`).join("");
+    $("views").innerHTML = [["all", "Все участки"], ["garden", "Огород"], ["micro", "Микро ферма"], ["field", "Картофель"], ["cut", "Под землёй"], ["crop", "Урожай"], ["well", "Скважина"], ["pump", "Баки"], ["top", "Сверху"]].map(v => `<button type="button" data-v="${v[0]}">${v[1]}</button>`).join("");
     $("views").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { auto = false; go(b.dataset.v); } });
     $("scenes").innerHTML = SC.map((s, i) => `<button type="button" data-s="${i}">${esc(s.name)}</button>`).join("");
     $("scenes").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; sc = +b.dataset.s; if (where === "lab") setScene(sc); press($("scenes"), "s", sc); strip(); tip(); readout(life); poke(); });
@@ -230,7 +233,7 @@
   };
 
   // Сцена собирается, когда её впервые открыли, и после первого кадра страницы: до этого на экране готовый снимок
-  const lost = e => { const t = `3D-модель не открылась: ${e.message}. Остальной сайт работает.`, m = bstage.querySelector(".wait"); if (m) m.textContent = t; for (const x of panel.children) x.hidden = x.id !== "tip"; $("tip").textContent = t; $("roll").hidden = true; };
+  const lost = e => { const t = `3D-модель не открылась: ${e.message}. Остальной сайт работает, а сезон можно посмотреть на видео ниже.`, m = bstage.querySelector(".wait"); if (m) m.textContent = t; for (const x of panel.children) x.hidden = x.id !== "tip"; $("tip").textContent = t; $("roll").hidden = true; };
   const need = () => {
     if (booted) return; booted = true; const f = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('800 80px "Sofia Sans Extra Condensed"', "Автоферма 0123"), new Promise(r => setTimeout(r, 2500))]).catch(() => 0) : Promise.resolve();
     f.then(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))).then(boot).catch(lost);

@@ -1,5 +1,5 @@
-# Автоферма: 3 зоны огорода из тёплых баков + 4 зоны картофеля прямо из скважины.
-# С 6:00 глубинный насос поливает поле, в 19:00 маленький насос поливает огород, потом баки
+# Автоферма: 3 зоны огорода и микро ферма из тёплых баков + 4 зоны картофеля прямо из скважины.
+# С 6:00 глубинный насос поливает поле, в 19:00 маленький насос поливает огород и микро ферму, потом баки
 # наполняются на завтра. После 22:00 всё закрыто. Часы меняются в пульте, без перепрошивки.
 # Плата: ESP32-WROOM-32E, 8 реле, питание 7-30 В (без Modbus на самой плате).
 # Прошить первый раз:  esphome run avtoferm.yaml   (дальше - по Wi-Fi)
@@ -62,11 +62,6 @@ web_server:
 ota:
   - platform: esphome
     password: !secret ota_password
-
-status_led:
-  pin:
-    number: GPIO23
-    inverted: true
 
 i2c:
   sda: GPIO21
@@ -157,9 +152,10 @@ switch:
   # GPIO12 проверяется при старте платы; на этой плате реле подтягивает его к земле
   - {platform: gpio, id: v7, pin: {number: GPIO12, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF}
   - {platform: gpio, id: well, pin: GPIO13, restore_mode: ALWAYS_OFF}  # контактор глубинного насоса
-  # Внешний модуль на 4 реле, срабатывание высоким уровнем
+  # Внешний модуль на 8 реле (заняты 5), срабатывание высоким уровнем
   - {platform: gpio, id: booster, pin: GPIO18, restore_mode: ALWAYS_OFF}  # насос огорода, 24 В
   - {platform: gpio, id: v8, pin: GPIO19, restore_mode: ALWAYS_OFF}       # клапан наполнения баков
+  - {platform: gpio, id: v9, pin: GPIO23, restore_mode: ALWAYS_OFF}       # клапан микро фермы
   # Мотор плёнки, 24 В: оба реле выключены - стоит. interlock не даст включить их вместе.
   # GPIO15 при старте платы на миг поднимается сам, поэтому на нём безопасное направление «закрыть»
   - {platform: gpio, id: film_up, pin: {number: GPIO2, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF, interlock: [film_down]}
@@ -199,6 +195,7 @@ modbus_controller:
   - {id: s4, address: 4, update_interval: 60s}
   - {id: s5, address: 5, update_interval: 60s}
   - {id: s6, address: 6, update_interval: 60s}   # воздух под плёнкой
+  - {id: s7, address: 7, update_interval: 60s}   # почва на микро ферме
 
 sensor:
   - platform: dallas_temp
@@ -266,6 +263,7 @@ sensor:
   - {platform: modbus_controller, modbus_controller_id: s3, id: m3, name: "Огород 3: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s4, id: m4, name: "Картофель 1-2: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s5, id: m5, name: "Картофель 3-4: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s7, id: m6, name: "Микро ферма: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель: температура почвы", register_type: holding, address: "${soil_reg_temp}", value_type: S_WORD, unit_of_measurement: "°C", accuracy_decimals: 1, filters: [multiply: 0.1]}
   # Солёность почвы: важен не сам показатель, а растёт ли он от недели к неделе
   - {platform: modbus_controller, modbus_controller_id: s1, name: "Огород 1: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
@@ -273,3 +271,4 @@ sensor:
   - {platform: modbus_controller, modbus_controller_id: s3, name: "Огород 3: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
   - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель 1-2: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
   - {platform: modbus_controller, modbus_controller_id: s5, name: "Картофель 3-4: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s7, name: "Микро ферма: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}

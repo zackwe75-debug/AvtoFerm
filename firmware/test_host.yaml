@@ -15,6 +15,7 @@ substitutions:
   film_move_time: 2s
   # Как в июле, какой бы месяц ни был на часах компьютера
   k_garden: "1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"
+  k_micro: "1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"
   k_potato: "1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"
 
 packages:
@@ -68,6 +69,7 @@ switch:
   - {platform: template, id: v6, optimistic: true}
   - {platform: template, id: v7, optimistic: true}
   - {platform: template, id: v8, optimistic: true}
+  - {platform: template, id: v9, optimistic: true}
   - {platform: template, id: well, optimistic: true}
   - {platform: template, id: booster, optimistic: true}
   - {platform: template, id: film_up, optimistic: true}
@@ -83,6 +85,7 @@ sensor:
   - {platform: template, id: m3, name: m3, update_interval: never}
   - {platform: template, id: m4, name: m4, update_interval: never}
   - {platform: template, id: m5, name: m5, update_interval: never}
+  - {platform: template, id: m6, name: m6, update_interval: never}
   - {platform: template, id: air_temp, name: air, update_interval: never}
   - {platform: template, id: tank_temp, name: water, update_interval: never}
   - {platform: template, id: film_temp, name: film, update_interval: never}
@@ -93,11 +96,11 @@ interval:
   - interval: 100ms
     then:
       - lambda: |-
-          switch_::Switch *v[8] = {id(v1), id(v2), id(v3), id(v4), id(v5), id(v6), id(v7), id(v8)};
-          static const float norm[8] = {${z1_lpm}, ${z2_lpm}, ${z3_lpm}, ${z4_lpm}, ${z5_lpm}, ${z6_lpm}, ${z7_lpm}, 25.0f};
+          switch_::Switch *v[9] = {id(v1), id(v2), id(v3), id(v4), id(v5), id(v6), id(v7), id(v8), id(v9)};
+          static const float norm[9] = {${z1_lpm}, ${z2_lpm}, ${z3_lpm}, ${z4_lpm}, ${z5_lpm}, ${z6_lpm}, ${z7_lpm}, 25.0f, ${micro_lpm}};
           bool on = id(well).state || id(booster).state;
           int open = 0; float q = 0;
-          for (int i = 0; i < 8; i++) if (v[i]->state) { open++; q = norm[i]; if (on) id(ran) |= 1 << i; }
+          for (int i = 0; i < 9; i++) if (v[i]->state) { open++; q = norm[i]; if (on) id(ran) |= 1 << i; }
           if (open > 1) id(overlap) = true;
           if (id(well).state && id(booster).state) id(both_pumps) = true;
           if (id(film_up).state && id(film_down).state) id(film_both) = true;
@@ -137,7 +140,7 @@ script:
           id(film_temp).publish_state(20);
           id(tank_low).publish_state(true); id(tank_full).publish_state(true);
           id(air_temp).publish_state(20); id(tank_temp).publish_state(22);
-          for (auto *s : {id(m1), id(m2), id(m3), id(m4), id(m5)}) s->publish_state(40);
+          for (auto *s : {id(m1), id(m2), id(m3), id(m4), id(m5), id(m6)}) s->publish_state(40);
 
   # Огород из баков
   - id: part1
@@ -159,6 +162,16 @@ script:
       - script.wait: finish
       - lambda: 'id(check)->execute(id(ran) == 0b00000011, "полились сухая зона 1 и зона 2 с молчащим датчиком, маска " + to_string(id(ran)));'
       - lambda: 'id(check)->execute(id(idle) && id(well_starts) == 0, "огород поливался только из баков, скважина молчала");'
+
+      # Микро ферма: тот же насос и тот же вечер, но свой датчик
+      - lambda: 'id(ran) = 0; id(m2).publish_state(40); id(m6).publish_state(12);'
+      - script.execute: {id: start_cycle, job_id: 1}
+      - wait_until: {condition: {lambda: 'return id(v9).state && id(booster).state;'}, timeout: 15s}
+      - lambda: 'id(check)->execute(id(v9).state && !id(well).state && (id(ran) & 1), "после огорода пошла микро ферма, из баков");'
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute(id(ran) == 0b100000001 && id(idle), "сухие зона 1 и микро ферма политы, маска " + to_string(id(ran)));'
+      - lambda: 'id(m2).publish_state(NAN); id(m6).publish_state(40);'
 
       - lambda: 'id(ran) = 0; id(tank_temp).publish_state(9);'
       - script.execute: {id: start_cycle, job_id: 1}
@@ -327,6 +340,23 @@ script:
       - script.execute: finish
       - script.wait: finish
       - lambda: 'id(check)->execute(id(ran) == 0b01110000 && id(owed) == 0, "полита только недостающая часть, маска " + to_string(id(ran)));'
+      # Прорыв на микро ферме: встаёт линия из баков, поле работает
+      - delay: 5s
+      - lambda: 'id(m6).publish_state(12); id(n9).publish_state(id(n9).state * 14);'
+      - script.execute: {id: start_cycle, job_id: 1}
+      - wait_until: {condition: {switch.is_on: booster}, timeout: 9s}
+      - lambda: 'id(real_flow) = false; id(flow).publish_state(30);'
+      - wait_until: {condition: {lambda: 'return id(fault) != 0;'}, timeout: 15s}
+      - lambda: 'id(flow).publish_state(0);'
+      - delay: 2s
+      - lambda: 'id(check)->execute(id(fault) == 1 && !id(booster).state && !id(v9).state && id(status).state.find("микро ферма") != std::string::npos, "прорыв на микро ферме: линия из баков закрыта, место названо");'
+      - delay: 6s
+      - lambda: 'id(real_flow) = true; id(mask) = 15;'
+      - script.execute: {id: start_cycle, job_id: 2}
+      - wait_until: {condition: {switch.is_on: well}, timeout: 5s}
+      - lambda: 'id(check)->execute(id(well).state, "а поле при этом поливается");'
+      - script.execute: finish
+      - delay: 1s
       - script.execute: verdict
 
   # Аварии

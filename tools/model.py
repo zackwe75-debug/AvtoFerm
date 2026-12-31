@@ -1,4 +1,4 @@
-"""Расчётная модель двух участков: геометрия, полив, потребность в материалах.
+"""Расчётная модель трёх участков: геометрия, полив, потребность в материалах.
 
 Единственный источник чисел проекта. Запуск:  python3 tools/model.py
 Пишет web/data.js (3D-сцена и страница), firmware/zones.yaml (минуты полива и
@@ -19,7 +19,7 @@ from shapely.affinity import rotate, translate
 import numpy as np
 
 import simulate
-from catalog import BEDS, BUILD, POTATO_SALT, SEED_ASK, SEEDS, SHOP, STEPS
+from catalog import BEDS, BUILD, MICRO, POTATO_SALT, SEED_ASK, SEEDS, SHOP, STEPS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,9 +27,12 @@ ROOT = Path(__file__).resolve().parent.parent
 # Форма снята с экрана, масштаб подогнан так, чтобы площадь совпала с Google Earth.
 FIELD_M2, FIELD_PERIM = 828.39, 115.39
 MINI_M2, MINI_PERIM = 182.20, 64.42
+MICRO_M2, MICRO_PERIM = 51.98, 30.13
 M_PER_PX = 0.0915576
 FIELD_PX = [(466.4, 881.5), (758.3, 972.3), (679.3, 1271.3), (376.7, 1202.0)]
 MINI_PX = [(537.8, 570.4), (632.0, 581.3), (555.8, 849.0), (490.5, 830.8)]
+# Снят с другого снимка: он совмещён с первым по дому, дорожкам и деревьям
+MICRO_PX = [(633.3, 592.5), (736.2, 614.6), (721.3, 671.8), (619.3, 648.6)]
 NORTH_DEG = 159.0  # направление на север, по часовой от "вверх" на экране
 DROP = 1.93  # перепад от улицы до дальнего края поля по Google Earth, м
 
@@ -50,6 +53,8 @@ EMITTER_LPH = 1.38  # капельница при 1 бар
 FIELD_EMIT, BED_EMIT = 0.30, 0.20
 BED_W, BED_L, PATH_W, BED_GAP, TECH_L = 1.2, 4.2, 0.7, 0.5, 5.6
 BED_LINES = 3
+# Микро ферма: ряды вдоль стены дома; между половинами грядки разрыв, у стены метр сухой земли
+M_ROWS, M_HALF, M_BED_W, M_PITCH, M_GAP, M_U0, M_V0 = 3, 4.0, 1.0, 1.6, 0.3, 1.05, 5.45
 TANKS = 2  # по 1000 л, греют воду для огорода
 PIPE_ID = 0.028  # ПНД 32 мм
 
@@ -102,9 +107,9 @@ def fertilizer(crop_m2, bed_m2):
 
 
 def build():
-    field, mini = fit(FIELD_PX, FIELD_M2), fit(MINI_PX, MINI_M2)
+    field, mini, micro = fit(FIELD_PX, FIELD_M2), fit(MINI_PX, MINI_M2), fit(MICRO_PX, MICRO_M2)
     ox, oy = field.centroid.coords[0]
-    field, mini = translate(field, -ox, -oy), translate(mini, -ox, -oy)
+    field, mini, micro = (translate(x, -ox, -oy) for x in (field, mini, micro))
     F = list(field.exterior.coords)[:4]
     M = list(mini.exterior.coords)[:4]
 
@@ -140,6 +145,17 @@ def build():
                 at(TECH_L + lat, (1 - z) * pitch + (j - 1) * 0.4), z + 1]
                for z in range(3) for j in range(BED_LINES)]
 
+    # --- Микро ферма между улицей и домом ---
+    assert not micro.intersects(mini) and not micro.intersects(house)
+    m_beds, m_in, m_len = [], micro.buffer(-0.15), 2 * M_HALF + M_GAP
+    for crop in MICRO:
+        uu, vv = M_U0 + crop["row"] * M_PITCH, M_V0 + M_HALF / 2 + crop["half"] * (M_HALF + M_GAP)
+        assert m_in.contains(rect(uu, vv, M_BED_W, M_HALF)), f"микро ферма: {crop['name']} выходит за участок"
+        m_beds.append(dict(crop, u=uu, v=vv, c=at(uu, vv)))
+    m_lines = [[at(M_U0 + k * M_PITCH + (j - 1) * 0.33, M_V0), at(M_U0 + k * M_PITCH + (j - 1) * 0.33, M_V0 + m_len), k + 1]
+               for k in range(M_ROWS) for j in range(BED_LINES)]
+    micro_m2 = M_ROWS * 2 * M_HALF * M_BED_W
+
     # --- Поле: ряды от огорода вниз по уклону ---
     d1 = (F[3][0] - F[0][0], F[3][1] - F[0][1])
     d2 = (F[2][0] - F[1][0], F[2][1] - F[1][1])
@@ -172,14 +188,15 @@ def build():
     f_area = [sum(l for l, r in zip(row_len, rows) if r[2] == z) * ROW for z in range(1, FIELD_ZONES + 1)]
     g_flow = BED_LINES * lat / BED_EMIT * EMITTER_LPH
     # Воду по дням даёт симулятор: 400 вариантов сезона 2027 года
-    sim, pot, gar = simulate.run(LEACH, EC_WATER, crop_m2, [(b["sim"], BED_L * BED_W) for b in beds])
+    m_flow = M_ROWS * BED_LINES * m_len / BED_EMIT * EMITTER_LPH
+    sim, pot, gar, mic = simulate.run(LEACH, EC_WATER, crop_m2, [(b["sim"], BED_L * BED_W) for b in beds], [(b["sim"], M_HALF * M_BED_W) for b in MICRO])
     week = lambda u: np.stack([u[max(0, i - 3):i + 4].mean(0) for i in range(len(u))])  # noqa: E731
-    wp, wg = week(pot), week(gar)
-    peak_p, peak_g = (float(np.percentile(x.max(0), 90)) for x in (wp, wg))  # жаркая неделя раз в 10 лет
+    wp, wg, wm = week(pot), week(gar), week(mic)
+    peak_p, peak_g, peak_m = (float(np.percentile(x.max(0), 90)) for x in (wp, wg, wm))  # жаркая неделя раз в 10 лет
     days = [(simulate.D0 + simulate.timedelta(i)) for i in range(simulate.DAYS)]
-    season = [dict(d=d.isoformat(), pot=float(a), gar=float(b)) for d, a, b in zip(days, wp.mean(1), wg.mean(1))]
+    season = [dict(d=d.isoformat(), pot=float(a), gar=float(b), mic=float(c)) for d, a, b, c in zip(days, wp.mean(1), wg.mean(1), wm.mean(1))]
     share = {}
-    for key, x, top in (("pot", wp, peak_p), ("gar", wg, peak_g)):
+    for key, x, top in (("pot", wp, peak_p), ("gar", wg, peak_g), ("mic", wm, peak_m)):
         for m in range(1, 13):
             i = [j for j, d in enumerate(days) if d.month == m]
             part = float(np.percentile(x[i].max(0), 75)) / top if i else 0.0
@@ -187,14 +204,17 @@ def build():
     # В сентябре на грядках ещё стоят перец, свёкла и морковь, а земля теряет около 40% от июльского.
     # Лишнего не польёт: мокрую грядку контроллер пропускает по датчику.
     share["gar", 9] = max(share["gar", 9], 0.4)
-    total = [float(pot.sum(0).mean()), float(gar.sum(0).mean())]
+    total = [float(x.sum(0).mean()) for x in (pot, gar, mic)]
     f_min = [peak_p * a / crop_m2 * 1000 / q * 60 for a, q in zip(f_area, f_flow)]
-    g_min = peak_g / 3 * 1000 / g_flow * 60
+    g_min, m_min = peak_g / 3 * 1000 / g_flow * 60, peak_m * 1000 / m_flow * 60
 
     # --- Узлы и трубы ---
     # Со стороны дома баки весь день на солнце, под деревьями они теряли до 40% тепла
     tanks = [dict(c=at(1.6 + i * 1.3, 2.7), l=1.0, w=1.2) for i in range(TANKS)]
     node_a = at(4.6, -0.55)
+    # Труба от четвёртого клапана к микро ферме: вдоль забора и по торцам грядок
+    m_head = [at(M_U0 - 0.33, 5.15), at(M_U0 + (M_ROWS - 1) * M_PITCH + 0.33, 5.15)]
+    m_feed = [node_a, at(3.75, -0.2), at(3.75, 5.15)]
     for i, t in enumerate(tanks):
         assert mini.contains(rect(1.6 + i * 1.3, 2.7, t["l"], t["w"])), "бак за границей"
     # Две независимые линии от скважины: шланг на поле и шланг в баки
@@ -219,13 +239,17 @@ def build():
     behind = dict(hose=(head_loss(q, hose_len, HOSE_ID) + head_loss(q, far)) * 1.15, venturi=6.0, regulator=4.0, valve=2.0, tape=10.0)
     assert sum(behind.values()) < losses["setting"], behind
     head = sum(losses.values())
+    m_pipe = sum(math.dist(a, b) for a, b in zip(m_feed, m_feed[1:])) + math.dist(*m_head)
+    # Маленькому насосу хватает 1,2 бар: потери в трубе до микро фермы и в клапане плюс 1 бар в ленте
+    m_loss = head_loss(m_flow / 1000, m_pipe) * 1.15
+    assert m_loss < 1.0, m_loss
     # Кабель датчиков: от щита по грядкам, от щита к двум датчикам в поле, от щита к бакам двумя нитками.
-    # Сверху: четыре спуска со щита по 1,5 м, заход к пяти датчикам по 1 м, 3 м к датчику под плёнкой, запас 10%
+    # Сверху: четыре спуска со щита по 1,5 м, от огорода к микро ферме, заход к шести датчикам по 1 м, 3 м к датчику под плёнкой, запас 10%
     shield = at(15.1, 7.0)
     way = lambda *p: sum(math.dist(a, b) for a, b in zip(p, p[1:]))  # noqa: E731
-    in_bed = [at(beds[k]["u"] - 1.75, beds[k]["v"]) for k in (2, 6, 10)]
+    in_bed = [at(beds[k]["u"] - 1.75, beds[k]["v"]) for k in (2, 6, 10)] + [at(M_U0 + M_PITCH, M_V0 + 0.8)]
     in_row = [[a + (b - a) * 0.42 for a, b in zip(*rows[k][:2])] for k in (9, 27)]
-    bus = 1.1 * (way(shield, *in_bed) + way(shield, node_b, *in_row) + 2 * way(shield, at(2.9, 4.4), at(2.9, 3.35)) + 14)
+    bus = 1.1 * (way(shield, *in_bed) + way(shield, node_b, *in_row) + 2 * way(shield, at(2.9, 4.4), at(2.9, 3.35)) + 15)
     # Чем тоньше шланг, тем больше напора он съедает: метры на всей длине до поля
     hoses = [[d, round(head_loss(q, hose_len, d / 1000) * 1.15, 1)] for d in (16, 19, 25, 32)]
     even = [[b, *lateral(-DROP * 28 / 60, bump=b)] for b in (0.0, 0.5, 1.0, 2.0)]
@@ -240,6 +264,8 @@ def build():
         mini=dict(poly=M, area=MINI_M2, perim=mini.length, beds=beds, lines=g_lines,
                   bed=[BED_L, BED_W], bed_m2=bed_m2, tape=tape_g, u=u, v=v, len=L,
                   width=[math.dist(M[0], M[1]), math.dist(M[2], M[3])]),
+        micro=dict(poly=list(micro.exterior.coords)[:4], area=MICRO_M2, perim=micro.length, beds=m_beds, lines=m_lines, bed=[M_HALF, M_BED_W], bed_m2=micro_m2,
+                   tape=M_ROWS * BED_LINES * m_len, feed=m_feed, head=m_head, probe=in_bed[3], pipe=m_pipe, loss=m_loss, flow=m_flow, min=m_min, peak=peak_m),
         gap=mini.distance(field),
         house=list(house.exterior.coords)[:4],
         z=dict(drop=DROP, origin=s, dir=u,
@@ -249,7 +275,7 @@ def build():
                    flow=[g_flow] * 3 + f_flow, minutes=[g_min] * 3 + f_min, tank=TANKS,
                    head=head, losses=losses, q=q, ec=EC_WATER, leach=LEACH, share=share,
                    hose_len=hose_len, tank_len=tank_len, pipe=feed_len, bus=bus, hoses=hoses, even=even),
-        plant_day=PLANT_DAY.isoformat(), fert=fertilizer(crop_m2, bed_m2),
+        plant_day=PLANT_DAY.isoformat(), fert=fertilizer(crop_m2, bed_m2 + micro_m2),
         sim=sim,
     )
     return out
@@ -257,7 +283,7 @@ def build():
 
 def checks(D):
     """Сверка модели с замерами: периметр не участвовал в подгонке, поэтому он проверочный."""
-    for name, got, want in (("поле", D["field"]["perim"], FIELD_PERIM), ("огород", D["mini"]["perim"], MINI_PERIM)):
+    for name, got, want in (("поле", D["field"]["perim"], FIELD_PERIM), ("огород", D["mini"]["perim"], MINI_PERIM), ("микро ферма", D["micro"]["perim"], MICRO_PERIM)):
         err = abs(got - want) / want
         print(f"периметр {name}: {got:.2f} м, Google Earth {want} м, расхождение {err:.1%}")
         assert err < 0.01
@@ -274,10 +300,10 @@ def rnd(o, k=3):
 
 
 def quantities(D):
-    f, m, w = D["field"], D["mini"], D["water"]
+    f, m, c, w = D["field"], D["mini"], D["micro"], D["water"]
     return dict(
-        tape30=f["tape"], tape20=m["tape"], starts=ROWS + 3 * BED_LINES, ends=ROWS + 3 * BED_LINES,
-        pipe=w["pipe"] + 25, hose=w["hose_len"], tank_hose=w["tank_len"], bus=w["bus"], head=w["head"], q=w["q"], tubers=f["seed_kg"], zones=3 + FIELD_ZONES, fert=D["fert"],
+        tape30=f["tape"], tape20=m["tape"] + c["tape"], starts=ROWS + (3 + M_ROWS) * BED_LINES, ends=ROWS + (3 + M_ROWS) * BED_LINES,
+        pipe=w["pipe"] + c["pipe"] + 25, hose=w["hose_len"], tank_hose=w["tank_len"], bus=w["bus"], head=w["head"], q=w["q"], tubers=f["seed_kg"], zones=4 + FIELD_ZONES, fert=D["fert"],
     )
 
 
@@ -313,9 +339,11 @@ def main():
          "# Минуты полива в самую жаркую неделю (без запаса на промывку), расход зон (л/мин) и доля от неё по месяцам (январь-декабрь).",
          "substitutions:"]
     y += [f'  z{i + 1}_min: "{round(x * (1 - LEACH))}"' for i, x in enumerate(w["minutes"])]
+    y.append(f'  micro_min: "{round(D["micro"]["min"] * (1 - LEACH))}"')
     y.append(f'  leach_pct: "{LEACH * 100:.0f}"')
     y += [f'  z{i + 1}_lpm: "{x / 60:.1f}"' for i, x in enumerate(w["flow"])]
-    for key, name in (("gar", "garden"), ("pot", "potato")):
+    y.append(f'  micro_lpm: "{D["micro"]["flow"] / 60:.1f}"')
+    for key, name in (("gar", "garden"), ("mic", "micro"), ("pot", "potato")):
         y.append(f'  k_{name}: "' + ", ".join(f"{share[key, m]:.2f}f" for m in range(1, 13)) + '"')
     (ROOT / "firmware/zones.yaml").write_text("\n".join(y) + "\n")
 
@@ -369,6 +397,8 @@ def main():
 
     print(f"поле: {f['plants']} кустов, лента {f['tape']:.0f} м, ряды {f['row_len']}, клубни {f['seed_kg']:.0f} кг, урожай на пресной воде {f['harvest_t']} т")
     print(f"огород: {m['len']:.1f} м, ширина {m['width']}, грядки {m['bed_m2']:.1f} м2, лента {m['tape']:.0f} м, просвет до поля {D['gap']:.1f} м")
+    c = D["micro"]
+    print("микро ферма:", {a: c[a] for a in ("perim", "bed_m2", "tape", "flow", "min", "peak", "pipe", "loss")})
     print("вода:", {a: w[a] for a in ("peak_pot", "peak_gar", "total", "flow", "minutes", "head", "losses", "hose_len", "tank_len", "pipe", "bus", "hoses", "even")})
     print("удобрения:", {r["name"]: (round(r["field"], 1), round(r["garden"], 1)) for r in D["fert"]["rows"]}, "карбамид на зону, г/нед", round(D["fert"]["urea_zone"]), "в баки", round(D["fert"]["urea_tank"]))
     print("посылки:", round(sum(it.get("w", 0) for g in shop for it in g["items"]), 1), "кг")

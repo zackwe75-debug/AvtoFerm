@@ -1,4 +1,4 @@
-// Модель двух ферм: земля, дом, грядки, поле, трубы и растения. Размеры в метрах из data.js.
+// Модель трёх участков: земля, дом, грядки, поле, трубы и растения. Размеры в метрах из data.js.
 // Здесь всё, что можно выгрузить в GLB. Небо, погода и физика живут в life.js.
 // window.buildFarm(THREE, FARM) -> { root, groups, setDay(день сезона, сценарий), ... }
 window.buildFarm = function (THREE, F) {
@@ -51,7 +51,7 @@ window.buildFarm = function (THREE, F) {
   M.glass.emissive = C("#ffb95e"); M.glass.emissiveIntensity = 0;
 
   const root = new THREE.Group(), groups = {};
-  for (const k of ["far", "land", "garden", "field", "pump"]) { groups[k] = new THREE.Group(); groups[k].name = k; root.add(groups[k]); }
+  for (const k of ["far", "land", "garden", "micro", "field", "pump"]) { groups[k] = new THREE.Group(); groups[k].name = k; root.add(groups[k]); }
   let stage = -1; // шаг стройки, на котором появляется деталь; -1 стоит на участке уже сейчас
   const add = (g, geo, m, pos, o) => {
     const x = new THREE.Mesh(geo, m); o = o || {}; x.userData.stage = stage;
@@ -168,6 +168,13 @@ window.buildFarm = function (THREE, F) {
     dill() { const o = bag(); for (let i = 0; i < 18; i++) { const t = i / 18, a = i * G; leaf(o, V(0, 0.05 + 0.18 * t, 0), a, 0.75 + 0.4 * t, 0.2, 0.022, 0.25, "#3f7a35", "#6fae4e"); } return o; },
     carrot() { const o = bag(); ball(o, 0.02, 0, 0.0, 0, "#ef7d1a", 0.8, 0); for (let i = 0; i < 14; i++) { const t = i / 14, a = i * G; leaf(o, V(0, 0.01, 0), a, 0.85 + 0.6 * t, 0.3 + 0.06 * t, 0.05, 0.35, "#4d8a35", ["#79b84d", "#6aa943"][i % 2], 0.7); } return o; },
     beet() { const o = bag(); ball(o, 0.05, 0, 0.0, 0, "#7a1c44", 0.8, 1); for (let i = 0; i < 10; i++) { const t = i / 10, a = i * G; leaf(o, V(0, 0.03, 0), a, 0.75 + 0.6 * t, 0.32, 0.11, 0.3, "#9b2148", ["#3f7a3c", "#4c8745"][i % 2], 0.62); } return o; },
+    garlic() { const o = bag(); ball(o, 0.024, 0, 0, 0, "#e6dce4", 0.9, 1); for (let i = 0; i < 7; i++) { const a = (i % 2) * Math.PI + i * 0.12; leaf(o, V(0, 0.03 + i * 0.035, 0), a, 0.95 + 0.05 * i, 0.34, 0.026, 0.3, "#6d9a63", "#93bb80", 0.45); } return o; },
+    radish() { const o = bag(); ball(o, 0.026, 0, 0.008, 0, "#c8234f", 0.95, 1); for (let i = 0; i < 7; i++) { const a = i * G; leaf(o, V(0, 0.025, 0), a, 0.75 + 0.08 * i, 0.16, 0.06, 0.3, "#5f9447", ["#8cc05a", "#7db04c"][i % 2], 0.65); } return o; },
+    bean() { const o = bag(); rod(o, V(0, 0, 0), V(0, 0.28, 0), 0.007, "#7f9a4a"); for (let i = 0; i < 18; i++) { const t = i / 18, a = i * G, r = 0.05 + 0.05 * (1 - t); leaf(o, V(Math.cos(a) * r, 0.1 + 0.28 * t, Math.sin(a) * r), a, 0.2 + 0.4 * t, 0.14, 0.12, 0.35, "#386b2b", ["#64a043", "#579339"][i % 2], 0.42); } return o; },
+    eggplant() { const o = bag(); rod(o, V(0, 0, 0), V(0, 0.4, 0), 0.013, "#54405e"); for (let i = 0; i < 18; i++) { const t = i / 18, a = i * G, r = 0.07; leaf(o, V(Math.cos(a) * r, 0.14 + 0.42 * t, Math.sin(a) * r), a, 0.2 + 0.5 * t, 0.25, 0.16, 0.4, "#40663a", ["#6f9a5c", "#628c52"][i % 2], 0.45); } return o; },
+    corn() { const o = bag(); rod(o, V(0, 0, 0), V(0.01, 1.6, 0), 0.016, "#86a850"); for (let i = 0; i < 11; i++) { const t = i / 11, a = (i % 2) * Math.PI + i * 0.22; leaf(o, V(0, 0.16 + 1.25 * t, 0), a, 0.85, 0.62 - 0.2 * t, 0.085, 0.62, "#477f2f", ["#6cab45", "#5f9c3c"][i % 2], 0.42); } for (let i = 0; i < 7; i++) leaf(o, V(0.01, 1.58, 0), i * G, 0.9 + 0.08 * i, 0.22, 0.014, 0.35, "#c8b35e", "#dcc878"); return o; },
+    // Плети уходят от куста вдоль стены дома
+    pumpkin() { const o = bag(); for (let k = 0; k < 4; k++) { const a = -0.55 + k * 0.42; let p = V(0, 0.05, 0); for (let i = 0; i < 7; i++) { const b = a + 0.3 * Math.sin(i * 1.7 + k), q = p.clone().add(V(Math.sin(b) * 0.19, i % 2 ? -0.015 : 0.02, Math.cos(b) * 0.13)); rod(o, p, q, 0.009, "#8fb765"); const y = i * G + k, t = q.clone().add(V(0.05 * Math.cos(y), 0.17, 0.05 * Math.sin(y))); rod(o, q, t, 0.006, "#8fb765"); leaf(o, t, y, 0.12, 0.25, 0.27, 0.25, "#3b6f30", ["#5f9a43", "#6fa84c"][i % 2], 0.45); p = q; } } return o; },
     onion() { const o = bag(); ball(o, 0.035, 0, 0.0, 0, "#d2a24c", 0.85, 1); for (let i = 0; i < 7; i++) { const a = i * G; leaf(o, V(0, 0.02, 0), a, 1.1 + 0.07 * i, 0.38, 0.018, 0.1, "#7fa35a", "#9fc27a"); } return o; },
   };
   // Плоды. ripe: [зелёный, спелый]
@@ -178,9 +185,13 @@ window.buildFarm = function (THREE, F) {
     zucchini: { ripe: ["#9cc06a", "#4f8a2e"], make(o) { for (const a of [0.4, 2.6, 4.6]) { solid(o, link(Cyl(0.045, 0.26, 10, 0.038), V(Math.cos(a) * 0.12, 0.06, Math.sin(a) * 0.12), V(Math.cos(a) * 0.36, 0.05, Math.sin(a) * 0.36)), "#ffffff"); } } },
     cabbage: { ripe: ["#a5cc98", "#c4e0ae"], make(o) { ball(o, 0.13, 0, 0.13, 0, "#ffffff", 0.9, 2); } },
     broccoli: { ripe: ["#5f9a58", "#3c7a3f"], make(o) { ball(o, 0.07, 0, 0.27, 0, "#ffffff", 0.7); for (let i = 0; i < 9; i++) { const a = i * G, r = 0.075; ball(o, 0.04, Math.cos(a) * r, 0.28 + 0.03 * (i % 3), Math.sin(a) * r, "#ffffff", 0.9); } } },
+    eggplant: { ripe: ["#7d8f4a", "#3a1a47"], make(o) { for (const [x, y, z] of [[0.15, 0.24, 0.06], [-0.14, 0.27, 0.07], [0.02, 0.3, -0.16]]) ball(o, 0.045, x, y, z, "#ffffff", 1.9); } },
+    corn: { ripe: ["#8fb84e", "#e2c64a"], make(o) { for (const [y, s] of [[0.62, 1], [0.8, -1]]) solid(o, link(Cyl(0.032, 0.2, 9, 0.02), V(s * 0.03, y, 0), V(s * 0.09, y + 0.2, 0.02)), "#ffffff"); } },
+    bean: { ripe: ["#9ccb6c", "#8fb84e"], make(o) { for (const [x, y, z] of [[0.11, 0.17, 0.03], [-0.1, 0.19, 0.05], [0.03, 0.2, -0.11], [-0.04, 0.16, 0.11]]) ball(o, 0.009, x, y, z, "#ffffff", 7, 0); } },
+    pumpkin: { ripe: ["#6f8f4a", "#d9771e"], make(o) { for (const [x, z] of [[0.1, 0.45], [-0.42, 0.4], [0.55, 0.42], [-0.15, 0.75]]) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; ball(o, 0.062, x + Math.cos(a) * 0.04, 0.05, z + Math.sin(a) * 0.04, "#ffffff", 0.85, 1); } } },
     pea: { ripe: ["#9ccb6c", "#7db04c"], make(o) { for (const [x, y, z] of [[0.05, 0.3, 0.02], [-0.05, 0.36, 0.03], [0.02, 0.42, -0.05]]) ball(o, 0.012, x, y, z, "#ffffff", 3, 0); } },
   };
-  const kind = { "Томат ранний": "tomato", "Томат черри": "tomato", "Огурец": "cucumber", "Перец сладкий": "pepper", "Капуста": "cabbage", "Брокколи": "broccoli", "Горох": "pea", "Кабачок": "zucchini", "Салат, укроп, кинза": "salad", "Морковь": "carrot", "Свёкла": "beet", "Лук": "onion" };
+  const kind = { "Томат ранний": "tomato", "Томат черри": "tomato", "Огурец": "cucumber", "Перец сладкий": "pepper", "Капуста": "cabbage", "Брокколи": "broccoli", "Горох": "pea", "Кабачок": "zucchini", "Салат, укроп, кинза": "salad", "Морковь": "carrot", "Свёкла": "beet", "Лук": "onion", "Чеснок": "garlic", "Редис": "radish", "Фасоль": "bean", "Баклажан": "eggplant", "Кукуруза": "corn", "Тыква": "pumpkin" };
 
   // Ветер качает растения: чем выше точка над землёй, тем сильнее отклонение
   const uWind = { value: V(0, 0, 0) };
@@ -198,7 +209,7 @@ window.buildFarm = function (THREE, F) {
     };
     m.customProgramCacheKey = () => "wind" + k; return m;
   };
-  const crops = [], O = new THREE.Object3D(); let built = 9;
+  const crops = [], O = new THREE.Object3D(); let built = 10;
   const plant = (g, geo, m, list, o) => {
     const x = new THREE.InstancedMesh(geo, m, list.length); x.castShadow = x.receiveShadow = true; x.frustumCulled = false;
     const q = C();
@@ -300,6 +311,46 @@ window.buildFarm = function (THREE, F) {
     return { pos, side: V(W[0], 0, W[1]) };
   })();
 
+  // ---------- Микро ферма между улицей и домом ----------
+  const gm = groups.micro, microM = soil("#7d5a40", 0.2, 0.33), mBeds = [], MF = F.micro;
+  stage = -1; poly(gm, MF.poly, yardM, 0.002, 3);
+  for (const [i, j] of [[0, 1], [1, 2], [3, 0]]) { // низкий забор: к дому участок открыт
+    const a = MF.poly[i], b = MF.poly[j], k = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.9);
+    for (let q = 0; q <= k; q++) add(gm, Box(0.07, 0.75, 0.07), M.woodDark, P(mix(a, b, q / k), 0.37));
+    for (let q = 0; q < k; q++) if (!(i === 3 && q === k - 1)) for (const y of [0.3, 0.6]) beam(gm, P(mix(a, b, q / k), y), P(mix(a, b, (q + 1) / k), y), 0.07, 0.025, M.wood);
+  }
+  {
+    const [bl, bw] = MF.bed, laid = new Set();
+    for (const b of MF.beds) {
+      stage = 8; const g = new THREE.Group(), k = kind[b.name], id = b.row * 2 + b.half; g.name = b.name; g.position.copy(P(b.c)); g.rotation.y = -Math.atan2(W[1], W[0]); gm.add(g);
+      if (!laid.has(id)) {
+        laid.add(id); const top = new THREE.PlaneGeometry(bl, bw, 40, 10); top.rotateX(-Math.PI / 2); const p = top.attributes.position, d = [], t = [];
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, 0.19 + 0.012 * Math.sin(x * 21 + z * 9 + id) * Math.cos(z * 31) - 0.03 * Math.pow(Math.abs(z) / (bw / 2), 6)); d.push(x + bl / 2, z); t.push(x / 1.4, z / 1.4); }
+        top.setAttribute("drip", new THREE.Float32BufferAttribute(d, 2)); top.setAttribute("uv", new THREE.Float32BufferAttribute(t, 2)); top.computeVertexNormals(); add(g, top, microM, null, { flat: 1 });
+        for (const s of [-1, 1]) { add(g, Box(bl + 0.08, 0.24, 0.04), M.wood, V(0, 0.12, s * (bw / 2 + 0.02))); add(g, Box(0.04, 0.24, bw), M.wood, V(s * (bl / 2 + 0.02), 0.12, 0)); }
+      }
+      const list = [], n = Math.floor((bl - 0.2) / b.step) + 1, off = (n - 1) * b.step / 2, gapR = b.rows === 1 ? 0 : b.rows === 2 ? 0.56 : 0.8 / (b.rows - 1);
+      for (let r = 0; r < b.rows; r++) for (let i = 0; i < n; i++) list.push(Object.assign({ p: V(i * b.step - off, 0.18, (r - (b.rows - 1) / 2) * gapR), row: r }, k === "pumpkin" ? { r: (i % 2 ? 0.25 : -0.2) + Math.PI, k: 1 } : {}));
+      const o = { crop: b.sim, small: { eggplant: 0.35, pumpkin: 0.2 }[k] || 0.05, stay: k === "eggplant", film: k === "eggplant" };
+      plant(g, geom(forms[k]()), leafM({ corn: 0.1, garlic: 0.8, radish: 0.9 }[k] || 0.35), list, o);
+      if (fruit[k]) { const f = bag(); fruit[k].make(f); plant(g, geom(f), mat("#ffffff", { vertexColors: true, roughness: 0.45 }), list, { crop: b.sim, ripe: fruit[k].ripe.map(C), size: 1, stay: o.stay, film: o.film }); }
+      mBeds.push({ name: b.name, crop: b.sim, p: P(b.c, k === "corn" ? 1.75 : 0.85), half: b.half });
+    }
+    for (const [a, b] of MF.lines) line(gm, [P(a, 0.205), P(b, 0.205)], 0.011, "m", { flat: 1, from: LATER });
+    line(gm, MF.head.map(p => P(p, 0.12)), 0.018, "m", { from: LATER - 4 });
+    for (const [a] of MF.lines) line(gm, [P([a[0] - W[0] * 0.3, a[1] - W[1] * 0.3], 0.12), P(a, 0.205)], 0.01, "m", { flat: 1, from: LATER - 1 });
+  }
+  // Низкие дуги с укрывным над баклажаном. Ткань видна только пока растение под ней: этим управляет setDay
+  const cover = (() => {
+    const b = MF.beds.find(x => x.form === "eggplant"), [bl] = MF.bed, g = new THREE.Group(), pos = [], idx = [], N = 32, K = 14, hw = 0.56, arc = t => [-hw * Math.cos(Math.PI * t), 0.1 + 0.86 * Math.pow(Math.sin(Math.PI * t), 0.55)];
+    g.position.copy(P(b.c)); g.rotation.y = -Math.atan2(W[1], W[0]); gm.add(g);
+    for (let k = 0; k < 5; k++) add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => { const [z, y] = arc(i / 16); return V(-bl / 2 + 0.06 + k * (bl - 0.12) / 4, y, z); })), 28, 0.008, 5), M.steel, null, { flat: 1 });
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= K; j++) { const [z, y] = arc(j / K), s = 1.02 - 0.045 * Math.pow(Math.sin(i / N * Math.PI * 4), 2) * Math.sin(j / K * Math.PI); pos.push(-bl / 2 + i / N * bl, y * s, z * s); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < K; j++) { const k = i * (K + 1) + j; idx.push(k, k + 1, k + K + 1, k + 1, k + K + 2, k + K + 1); }
+    const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx); q.computeVertexNormals();
+    const m = add(g, q, mat("#ffffff", { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }), null, { flat: 1 }); m.renderOrder = 3; m.userData.live = 1; return { m, crop: b.sim };
+  })();
+
   // ---------- Картофельное поле ----------
   const gf = groups.field, R = F.field.rows, spots = [], ridgeM = [0, 1, 2, 3].map(() => soil("#a5764f", 0.3, 0));
   stage = 0; poly(gf, F.field.poly, fieldM, 0, 2.6);
@@ -345,7 +396,7 @@ window.buildFarm = function (THREE, F) {
   const valve = (g, m, p, ry) => { const v = new THREE.Group(); v.position.copy(p); v.rotation.y = ry || 0; g.add(v); add(v, Box(0.13, 0.07, 0.08), M.black, V(0, 0, 0)); add(v, Cyl(0.042, 0.05, 14), M.black, V(0, 0.05, 0)); add(v, Cyl(0.022, 0.06, 10), m, V(0, 0.1, 0)); return v; };
   const discs = (g, x, y, z) => { add(g, Cyl(0.055, 0.24, 18), M.black, V(x, y - 0.13, z)); add(g, Cyl(0.062, 0.05, 18), M.red, V(x, y, z)); };
   const gauge = (g, x, y, z, ry) => { add(g, Cyl(0.04, 0.12, 14), M.grey, V(x, y + 0.03, z)); const q = new THREE.Group(); q.position.set(x, y + 0.13, z); q.rotation.y = ry || 0; g.add(q); add(q, Cyl(0.042, 0.022, 20), M.steel, V(0, 0, 0.03), { rx: Math.PI / 2 }); add(q, Cyl(0.036, 0.024, 20), M.white, V(0, 0, 0.031), { rx: Math.PI / 2 }); const n = add(q, Box(0.004, 0.03, 0.004), M.red, V(0, 0, 0.046)); n.geometry.translate(0, 0.012, 0); return n; };
-  // Узел огорода: насос 24 В, фильтр, регулятор, три клапана под навесом
+  // Узел огорода: насос 24 В, фильтр, регулятор, четыре клапана под навесом, крайний для микро фермы
   const pn = new THREE.Group(), needles = []; pn.name = "узел огорода"; pn.position.copy(P(F.node_a)); pn.rotation.y = uAng; gp.add(pn);
   {
     for (let i = 0; i < 9; i++) add(pn, Box(0.105, 0.04, 1.5), M.wood, V(-0.52 + i * 0.13, 0.12, 0)); for (const z of [-0.6, 0.6]) add(pn, Box(1.2, 0.1, 0.1), M.woodDark, V(0, 0.05, z));
@@ -357,6 +408,8 @@ window.buildFarm = function (THREE, F) {
     line(pn, [s0, V(-0.8, 0.24, s0.z), V(-0.8, 0.24, z0), V(-0.34, 0.25, z0)], 0.018, "pump"); line(pn, [V(-0.29, 0.31, z0), V(-0.29, yp, z0), V(X, yp, z0), V(X, yp, 0.62)], 0.018, "pump");
     discs(pn, X, yp, -0.26); needles.push(gauge(pn, X, yp, 0, Math.PI / 2));
     [0.24, 0.42, 0.6].forEach((z, i) => { valve(pn, flow("g" + i), V(X + 0.12, yp, z)); line(pn, [V(X, yp, z), V(X + 0.26, yp, z), V(X + 0.26, 0.03, z)], 0.015, "g" + i); });
+    stage = 8; valve(pn, flow("m"), V(X - 0.12, yp, 0.51)); line(pn, [V(X, yp, 0.51), V(X - 0.26, yp, 0.51), V(X - 0.26, 0.03, 0.51)], 0.015, "m");
+    { const f = MF.feed.map(p => P(p, 0.03)); line(gp, [loc(F.node_a, X - 0.26, 0.03, 0.51), ...f.slice(1), P(MF.feed[MF.feed.length - 1], 0.12)], 0.018, "m", { from: 0.7 }); } stage = 5;
     add(pn, Box(0.04, 0.5, 0.05), M.woodDark, V(X, 0.37, -0.1)); add(pn, Box(0.04, 0.5, 0.05), M.woodDark, V(X, 0.37, 0.55));
     for (let z = 0; z < 3; z++) line(gp, [loc(F.node_a, 0.31, 0.03, 0.24 + z * 0.18), P(gl(z)[1][0], 0.03), P(gl(z)[1][0], 0.2)], 0.017, "g" + z);
   }
@@ -392,10 +445,11 @@ window.buildFarm = function (THREE, F) {
     for (const f of F.feeders) line(gf, [P(f.pts[0], 0.05), P(f.pts[1], 0.05)], 0.02, "f" + (f.zone - 1)), line(gf, [P(f.head[0], 0.05), P(f.head[1], 0.05)], 0.02, "f" + (f.zone - 1));
     stage = 4; for (const [a, , z] of R) line(gf, [P([a[0] - U[0] * 0.45, a[1] - U[1] * 0.45], 0.06), P(a, 0.21)], 0.009, "f" + (z - 1), { flat: 1, fine: 2, from: LATER - 1 });
   }
-  // Датчики почвы: 3 в огороде, 2 в поле
+  // Датчики почвы: 3 в огороде, 2 в поле, 1 на микро ферме
   stage = 7; const probes = [], probe = (g, p) => { const b = P(p, 0.2); add(g, Box(0.07, 0.42, 0.05), M.white, b.clone().add(V(0, 0.2, 0))); add(g, Cyl(0.03, 0.03, 10), M.blue, b.clone().add(V(0, 0.42, 0))); probes.push(b.add(V(0, 0.5, 0))); };
   for (const k of [2, 6, 10]) { const b = F.mini.beds[k]; probe(gg, [b.c[0] - U[0] * 1.75, b.c[1] - U[1] * 1.75]); }
   for (const k of [9, 27]) probe(gf, mix(R[k][0], R[k][1], 0.42));
+  stage = 8; probe(gm, MF.probe);
 
   // ---------- Рост. d - дробный день сезона, 0 = 15 апреля; sc - номер погодного сценария ----------
   const YEL = C("#d9b94a"), BRN = C("#8a6f45"), FROST = C("#cfe0ee"), q1 = C();
@@ -429,6 +483,7 @@ window.buildFarm = function (THREE, F) {
       c.list.forEach((p, i) => { O.position.copy(p.p); O.rotation.set(0, p.r, 0); const z = p.k * (c.ripe || c.bloom ? lift : k); O.scale.set(z, z * wilt, z); if (c.ripe) { O.scale.setScalar(z * (0.35 + 0.65 * k)); O.position.y += z * (1 - (0.35 + 0.65 * k)) * 0.3; } else if (c.bloom) O.scale.setScalar(z * (0.6 + 0.4 * k)); O.updateMatrix(); c.x.setMatrixAt(i, O.matrix); });
       c.x.instanceMatrix.needsUpdate = true;
     }
+    cover.m.visible = built >= 8 && d >= s.crops[cover.crop].s && d < 155;
     // Степь зеленеет в мае и выгорает к августу
     steppe.color.set("#ffffff").lerp(q1.set("#a9c46a"), 0.75 * ease((d - 4) / 18) * (1 - ease((d - 62) / 40)));
     M.tuft.color.copy(q1.set("#ffffff").lerp(C("#86b04c"), 0.9 * ease((d - 4) / 18) * (1 - ease((d - 62) / 40))));
@@ -436,23 +491,23 @@ window.buildFarm = function (THREE, F) {
   }
   function heatSize(c, sc, d) { const f = heat(sc, c.crop, d), b = crops.find(x => x.crop === c.crop && !x.ripe && !x.bloom), from = b.from || 0; return b.small + (1 - b.small) * ease((f - from) / (0.58 - from)); }
 
-  // Сборка: x от 0 до 9, слой номер s встаёт на место, пока x идёт от s до s + 1.
+  // Сборка: x от 0 до 10, слой номер s встаёт на место, пока x идёт от s до s + 1.
   // Тяжёлое опускается сверху, гребни, грядки и дуги поднимаются из земли, шланги и лента разматываются
-  const from = [0, 9, 7, -0.42, 0, 9, -0.46, -2.3, 0], lines = { well: [1, 4], hose: [2, 17], tank: [5, 22], pump: [5, 6], f: [2, 26, 4, 28], g: [5, 14, 6, 28] };
+  const from = [0, 9, 7, -0.42, 0, 9, -0.46, -2.3, -0.46], lines = { m: [8, 10, 8.4, 15], well: [1, 4], hose: [2, 17], tank: [5, 22], pump: [5, 6], f: [2, 26, 4, 28], g: [5, 14, 6, 28] };
   const fall = t => t < 0.72 ? 1 - Math.pow(t / 0.72, 2) : 0.16 * ((t - 0.72) / 0.28) * (1 - (t - 0.72) / 0.28), lim = t => Math.max(0, Math.min(1, t));
   let parts = null, asm = -1;
   function assemble(x) {
     if (Math.abs(x - asm) < 0.001) return false; asm = x;
     if (!parts) { parts = []; root.traverse(m => { if (m.isMesh && m.userData.stage !== undefined && !crops.some(c => c.x === m)) { m.userData.y = m.userData.y === undefined ? m.position.y : m.userData.y; parts.push(m); } }); }
-    for (const m of parts) { const s = m.userData.stage, t = lim(x - s), y = from[s] || 0; m.visible = s < 0 || t > 0; m.position.y = m.userData.y + (s < 0 || t >= 1 ? 0 : y > 0 ? y * fall(t) : y * (1 - ease(t))); }
-    for (const k in flowM) { const [s, L, s2, L2] = lines[k] || lines[k[0]]; flowM[k].userData.cut.value = s2 && x >= s2 ? (x >= s2 + 1 ? 1e6 : LATER - 2 + L2 * ease(x - s2)) : x >= s + 1 && !s2 ? 1e6 : L * ease(lim(x - s)); }
+    for (const m of parts) { const s = m.userData.stage, t = lim(x - s), y = from[s] || 0; if (m !== cover.m) m.visible = s < 0 || t > 0; m.position.y = m.userData.y + (s < 0 || t >= 1 ? 0 : y > 0 ? y * fall(t) : y * (1 - ease(t))); }
+    for (const k in flowM) { const [s, L, s2, L2] = lines[k] || lines[k[0]]; flowM[k].userData.cut.value = s2 && x >= s2 ? (x >= Math.floor(s2) + 1 ? 1e6 : LATER - (k === "m" ? 4 : 2) + L2 * ease((x - s2) / (Math.floor(s2) + 1 - s2))) : x >= s + 1 && !s2 ? 1e6 : L * ease(lim(x - s)); }
     const b = Math.floor(x); if (b !== built) { built = b; for (const c of crops) if (!c.fixed) c.last = -9; } return true;
   }
   const setStage = k => assemble(k + 1);
   // Сотни мелких деталей склеиваются в десятки: телефону так намного легче. Для GLB не вызывается
   function merge() {
     parts = null; root.updateMatrixWorld(true); tankWater.concat(needles).forEach(x => { x.userData.live = 1; });
-    for (const box of [groups.far, groups.land, groups.garden, groups.field, groups.pump, rows]) {
+    for (const box of [groups.far, groups.land, groups.garden, groups.micro, groups.field, groups.pump, rows]) {
       const inv = box.matrixWorld.clone().invert(), bins = new Map(), walk = o => { for (const c of o.children) { if (c === rows && box !== rows) continue; if (c.isMesh && !c.isInstancedMesh && !c.userData.live) { const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(), k = [c.material.uuid, c.userData.stage, c.castShadow, c.renderOrder, Object.keys(g.attributes).sort()].join(); g.applyMatrix4(inv.clone().multiply(c.matrixWorld)); if (!bins.has(k)) bins.set(k, []); bins.get(k).push([c, g]); } walk(c); } };
       walk(box);
       for (const L of bins.values()) {
@@ -464,14 +519,15 @@ window.buildFarm = function (THREE, F) {
   }
 
   const zoneP = [0, 1, 2, 3].map(z => { const r = R[z * 9 + 4]; return P(mix(r[0], r[1], 0.5), 1); }), Q = F.mini.poly;
+  const MQ = MF.poly, mm = mix(mix(MQ[0], MQ[1], 0.5), mix(MQ[2], MQ[3], 0.5), 0.5);
   const mc = mix(mix(Q[0], Q[1], 0.5), mix(Q[2], Q[3], 0.5), 0.5);
   // Место под ящики с урожаем и разрез гребня: у нижнего правого угла огорода, перед полем
   const crate = at(F.mini.len + 1.9, -5.2);
   return {
     root, groups, rows, h, P, at, loc, setDay, setStage, assemble, merge, heat, goneDay, leafM, link, tunnel, tankWater, needles, uAng, M,
-    u: { t: uT, wind: uWind, rain: uRain }, flow: flowM, soil: { field: fieldM, ridge: ridgeM, bed: bedM }, tex: T, bag, ball, leaf, geom, solid,
+    u: { t: uT, wind: uWind, rain: uRain }, flow: flowM, soil: { field: fieldM, ridge: ridgeM, bed: bedM, micro: microM }, tex: T, bag, ball, leaf, geom, solid,
     crate, forms, peaks,
-    anchors: { beds, zones: zoneP, tank: P(mix(t0, t1, 0.5), 1.7), well: P(F.well, 1.75), pump: P(F.node_a, 1.95), nodeB: P(F.node_b, 0.8), shield: P(at(15.1, 7), 2.05), hose: P(mix(F.hose[0], F.hose[1], 0.45), 0.35), probes, tunnel: tunnel.pos(0.5, 0.5).add(V(0, 0.35, 0)) },
-    focus: { all: [V(0.5, -1, -13), 60], garden: [P(mc, 0.3), 26], field: [V(0, h(0, 0), 0.5), 40], pump: [P(mix(F.node_a, mix(t0, t1, 0.5), 0.55), 0.7), 6.4], well: [P(mix(F.well, F.node_w, 0.35), 0.8), 5.4] },
+    anchors: { beds, micro: mBeds, microC: P(mm, 1.5), zones: zoneP, tank: P(mix(t0, t1, 0.5), 1.7), well: P(F.well, 1.75), pump: P(F.node_a, 1.95), nodeB: P(F.node_b, 0.8), shield: P(at(15.1, 7), 2.05), hose: P(mix(F.hose[0], F.hose[1], 0.45), 0.35), probes, tunnel: tunnel.pos(0.5, 0.5).add(V(0, 0.35, 0)) },
+    focus: { all: [V(0.5, -1, -13), 60], garden: [P(mc, 0.3), 26], micro: [P(mm, 0.4), 13.5], field: [V(0, h(0, 0), 0.5), 40], pump: [P(mix(F.node_a, mix(t0, t1, 0.5), 0.55), 0.7), 6.4], well: [P(mix(F.well, F.node_w, 0.35), 0.8), 5.4] },
   };
 };

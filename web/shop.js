@@ -16,7 +16,7 @@
   $("moneysum").textContent = `Всё вместе примерно ${th(sum[0])}–${th(sum[1])} тыс. ₸`;
   $("money").closest("details").addEventListener("toggle", e => { if (e.target.open && !calm) grow($("money").querySelectorAll("i"), "X", 70); });
   const count = () => {
-    const k = goods.filter(x => store.is(x.id)).length; $("bought").textContent = k; $("boughtof").textContent = ` из ${goods.length}`; $("pipe").style.setProperty("--k", k / goods.length); $("pipe").setAttribute("aria-valuenow", k);
+    const k = goods.filter(x => store.is(x.id)).length; $("bought").textContent = k; $("boughtof").textContent = ` из ${goods.length}`; $("pipe").style.setProperty("--k", k / goods.length); $("pipe").setAttribute("aria-valuemax", goods.length); $("pipe").setAttribute("aria-valuenow", k);
     document.querySelectorAll("#chips [data-g]").forEach(b => { const g = b.dataset.g, L = g === "all" ? goods : g === "left" ? goods.filter(x => !store.is(x.id)) : goods.filter(x => x.g === +g); b.querySelector("small").textContent = g === "all" || g === "left" ? L.length : `${L.filter(x => store.is(x.id)).length}/${L.length}`; });
     const next = goods.find(x => !store.is(x.id)); $("nextbuy").innerHTML = next ? `Дальше: <a href="#buy-${next.id}">${esc(next.name)}</a>` : "Куплено всё из списка."; const m = document.querySelector('.tabs a[data-v="buy"] small'); if (m) m.textContent = k ? `${k}/${goods.length}` : "";
   };
