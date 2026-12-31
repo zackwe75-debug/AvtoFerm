@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru" data-view="farm">
+<head>
+<meta charset="utf-8">
+<title>Автоферма: огород и картофель</title>
+<meta name="claude:search" content="Сайт автоматической фермы на сезон 2027 года: огород на 12 грядок и микро ферма у дома из тёплых баков, картофельное поле прямо из скважины. 3D-симуляция сезона прокруткой и видео, вероятностный прогноз погоды, расчёт воды, соли и урожая. Каталог из 81 покупки плитками: рисунок, запрос для Pinduoduo на китайском с копированием одной кнопкой, отметка «куплено». Стройка по шагам с отметками «сделано», замеры скважины и заметки.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Sofia+Sans+Extra+Condensed:wght@800&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#farm">Автоферма</a>
+  <nav class="tabs" aria-label="Разделы">
+    <a href="#farm" data-v="farm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 12C12 8 9 5.5 4 5.5 4 10 7 12 12 12ZM12 14c0-3.5 3-6 8-6 0 4-3 6-8 6ZM4 21h16"/></svg>Ферма</a>
+    <a href="#data" data-v="data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 20v-7M12 20V5M17 20v-11"/></svg>Данные</a>
+    <a href="#buy" data-v="buy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13ZM8.5 9 11 3.500M15.5 9 13 3.5"/></svg>Купить<small></small></a>
+    <a href="#build" data-v="build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.500a4.5 4.5 0 0 1 5.5-1.500l-3 3 .5 2 2 .5 3-3a4.5 4.5 0 0 1-6.200 5.300L9 20.100a2.200 2.200 0 0 1-3.100-3.100l7.300-7.300a4.5 4.5 0 0 1 1.300-3.200Z" transform="translate(-1.5)"/></svg>Стройка</a>
+    <a href="#notes" data-v="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.500l-4-4L4 16ZM13 7l4 4"/></svg>Заметки</a>
+  </nav>
+</header>
+
+<main>
+<section class="view" id="v-farm">
+  <h1 class="vh">Автоферма: огород, микро ферма и картофель, сезон 2027</h1>
+  <div class="film" id="film">
+    <div class="stage" id="stage">
+      <picture id="poster"><source media="(orientation:portrait)" srcset="poster-tall.webp"><img src="poster-wide.webp" alt="" width="1440" height="900" fetchpriority="high"></picture>
+      <div class="hud" id="hud" hidden></div><div class="evt" id="evt" aria-hidden="true"></div>
+    </div>
+    <div class="caps">
+      <article class="chap" data-c="hero"><div class="card"><p id="herop"></p><div class="btns"><button class="go" id="roll" type="button">Показать сезон</button><a class="alt" href="#buy">Что купить</a></div></div></article>
+      <article class="chap" data-c="build"><div class="card"><h2>Стройка: две недели вдвоём</h2><p>Насос и щит, шланг 32 мм на поле, гребни, капельная лента, баки, грядки, дуги, микро ферма у дома. Каждый слой встаёт на место в свой день.</p><a href="#build">Десять шагов с проверками</a></div></article>
+      <article class="chap" data-c="plant"><div class="card"><h2 id="c-plant"></h2><p id="c-plantp"></p></div></article>
+      <article class="chap" data-c="film"><div class="card"><h2>Плёнка против заморозков</h2><p id="c-filmp"></p></div></article>
+      <article class="chap" data-c="cut"><div class="card"><h2>Капля сразу к корням</h2><p id="c-cutp"></p></div></article>
+      <article class="chap" data-c="micro"><div class="card"><h2>Микро ферма у дома</h2><p id="c-microp"></p></div></article>
+      <article class="chap long" data-c="day"><div class="card"><h2>Один день в июле</h2><p id="c-dayp"></p></div></article>
+      <article class="chap" data-c="dig"><div class="card"><h2>Август: копаем картофель</h2><p id="c-digp"></p></div></article>
+      <article class="chap" data-c="fall"><div class="card"><h2 id="c-fall"></h2><p id="c-fallp"></p></div></article>
+      <section class="chap lab" data-c="lab"><div class="panel" id="farm-lab">
+        <h2>Покрутите сами</h2>
+        <div class="picks">
+          <div class="seg" id="modes" role="group" aria-label="Что показывать"><button type="button" data-m="season">Сезон</button><button type="button" data-m="day">Сутки</button></div>
+          <button id="play" class="go" type="button">Запустить</button>
+          <div class="seg" id="scenes" role="group" aria-label="Пример погоды"></div>
+        </div>
+        <div class="views" id="views" role="group" aria-label="Вид"></div>
+        <div class="season" id="t-day"><label for="day">Дата: <span id="dayname"></span></label><output id="dayout" for="day"></output><svg id="strip" preserveAspectRatio="none" role="img" aria-label="Температура за каждые сутки сезона и заморозки"></svg><input id="day" type="range" step="1"></div>
+        <div class="season" id="t-hour" hidden><label for="hour">Время: <span id="hourname"></span></label><output id="hourout" for="hour"></output><input id="hour" type="range" min="0" max="24" step="0.1"></div>
+        <p id="now"></p><p class="mute" id="tip"></p>
+      </div></section>
+    </div>
+  </div>
+  <div class="band" id="farm-video"><div class="in clip">
+    <div><h2>Сезон за минуту</h2><p class="lead">Та же симуляция одним видео: от разметки в апреле до уборки в сентябре. Его можно скачать и отправить.</p><p><a class="go" id="getfilm" href="film.mp4" download="avtoferma-2027.mp4">Скачать видео</a></p></div>
+    <video controls playsinline preload="none" poster="poster-tall.webp" src="film.mp4" width="1080" height="1920" aria-label="Видео: сезон 2027 года на трёх участках по расчёту"></video>
+  </div></div>
+</section>
+
+<section class="view" id="v-data" hidden>
+  <div class="band sky"><div class="in">
+    <h1 class="big">Погода и данные</h1>
+    <p class="lead">Точную погоду на день лета сейчас не знает никто. Поэтому здесь шансы: 400 вариантов сезона 2027 года по климату области, её потеплению и нынешнему Эль-Ниньо.</p>
+    <div class="paper"><p id="fcd" aria-live="polite"></p><div id="sky-chart" tabindex="0" aria-label="График погоды: стрелки влево и вправо выбирают десятидневку"></div><p class="mute sm">Полоса – восемь сезонов из десяти, линия – середина. Ведите пальцем по графику.</p></div>
+    <nav class="jump" aria-label="Что внутри"><a href="#data-crops">Что сажать</a><a href="#data-well">Пять замеров</a><a href="#data-water">Полив</a><a href="#data-pump">Насос</a><a href="#data-fert">Удобрения</a><a href="#data-src">Источники</a></nav>
+  </div></div>
+  <div class="band"><div class="in">
+    <h2 id="plant-when"></h2>
+    <div class="two"><dl class="fig" id="fcfig"></dl><div><h3>Днём тепло, ночью холодно</h3><p id="swing"></p></div></div>
+    <details><summary>Погода таблицей</summary><div class="wrap"><table id="fctable"></table></div></details>
+    <details><summary>Проверка модели</summary><p id="proofp"></p><div class="wrap"><table id="proof"></table></div></details>
+  </div></div>
+  <div class="band soil" id="data-crops"><div class="in">
+    <h2>Что сажать на вашей воде</h2>
+    <p class="lead">Поставьте солёность своей воды: полосы покажут, сколько урожая останется. Сейчас стоит 2,3, это зимняя речная вода из бюллетеня Казгидромета.</p>
+    <div class="season"><label for="ec">Солёность воды (EC)</label><output id="ecout" for="ec"></output><input id="ec" type="range" min="0.3" max="6" step="0.1"></div>
+    <p id="saltsum" class="strong" aria-live="polite"></p>
+    <ul id="crops" class="crops"></ul>
+    <p class="mute">Полоса – средний урожай от лучшего возможного: погода 2027 года и соль, которая накопится к пятому году полива.</p>
+    <div class="two"><div><h3>Сколько выйдет картофеля</h3><p id="potp"></p><svg id="dots" role="img"></svg><p class="mute sm">Расчёт. Каждая точка – один шанс из двадцати.</p></div><ul class="flow one" id="saltdo"></ul></div>
+  </div></div>
+  <div class="band water" id="data-well"><div class="in">
+    <h2>Пять замеров перед покупкой насоса</h2>
+    <p class="lead" id="needp"></p>
+    <p class="strong" id="askn"></p>
+    <ul class="asks" id="asks"></ul>
+    <h3 id="tryit"></h3>
+    <div class="season"><label for="bucket">Ведро 10 литров наполняется за</label><output id="bucketout" for="bucket"></output><input id="bucket" type="range" min="6" max="90" step="1"></div>
+    <div class="season"><label for="deep">От земли до воды в скважине</label><output id="deepout" for="deep"></output><input id="deep" type="range" min="2" max="50" step="1"></div>
+    <p class="strong" id="verdict" aria-live="polite"></p>
+  </div></div>
+  <div class="band" id="data-water"><div class="in">
+    <h2>Полив без беготни со шлангом</h2>
+    <div class="picks"><h3>Самый жаркий день, начало</h3><div class="seg" id="starts" role="group" aria-label="Начало полива"><button type="button" data-h="6">с 6:00</button><button type="button" data-h="9">с 9:00</button></div></div>
+    <div class="gantt" id="gantt"></div><p id="ganttp"></p>
+    <div class="two" id="lines"></div>
+  </div></div>
+  <div class="band soil" id="data-pump"><div class="in">
+    <div class="duo"><div><h2>Насос: сталь&nbsp;304, 0,75&nbsp;кВт</h2><p class="lead" id="pumpp"></p><a class="go" href="#buy-pump">Насос в каталоге</a></div><div class="pic"><img src="goods/pump.webp" width="440" height="440" alt="Рисунок: глубинный насос с пусковым конденсатором" loading="lazy"></div></div>
+    <ul class="flow" id="pump"></ul>
+  </div></div>
+  <div class="band" id="data-fert"><div class="in">
+    <h2>Удобрения без навоза</h2><p class="lead" id="fertp"></p><ul class="fert" id="fert"></ul><p id="fertq"></p>
+  </div></div>
+  <div class="band" id="data-src"><div class="in"><h2>Откуда числа</h2><p id="src"></p><ul class="src" id="links"></ul></div></div>
+</section>
+
+<section class="view" id="v-buy" hidden>
+  <div class="band sky slim"><div class="in">
+    <h1 class="big">Что купить</h1>
+    <p class="count"><b class="num" id="bought">0</b><span id="boughtof"></span></p>
+    <div class="pipe" id="pipe" role="progressbar" aria-label="Куплено" aria-valuemin="0"><i></i></div>
+    <p id="nextbuy"></p>
+    <details class="cost"><summary id="moneysum"></summary><ul id="money"></ul><p class="sm">Цены – ориентир: саму площадку я открыть не могу. Картинки – рисунки товара, а не фото продавца.</p></details>
+  </div></div>
+  <div class="filter" id="bar"><div class="in"><input id="find" type="search" placeholder="Найти: шланг, датчик, томат" aria-label="Найти товар"><div class="chips" id="chips" role="group" aria-label="Отбор"></div></div></div>
+  <div class="band"><div class="in">
+    <p id="nogoods" class="strong" hidden></p>
+    <p class="how">Скопируйте запрос и вставьте в поиск Pinduoduo. По нажатию на картинку – что проверить и вопрос продавцу на китайском.</p>
+    <div id="shop"></div>
+  </div></div>
+</section>
+
+<section class="view" id="v-build" hidden>
+  <div class="band sky slim"><div class="in"><h1 class="big">Стройка</h1><p class="lead">Около двух недель вдвоём. Листайте шаги: модель показывает, что должно стоять к этому моменту. <span id="builtn"></span></p></div></div>
+  <div class="site"><div class="bstage" id="bstage"><p class="wait">Модель появится, когда загрузится 3D.</p></div><ol class="steps" id="steps"></ol></div>
+  <div class="band"><div class="in"><h2>Работы по месяцам</h2><ol class="months" id="months"></ol></div></div>
+  <div class="band water"><div class="in"><h2>Проверьте до покупки</h2><ul class="check" id="check"></ul></div></div>
+  <div class="band"><div class="in"><h2>Огород: 12&nbsp;грядок, 3&nbsp;зоны</h2><p class="lead">Томаты, огурцы и перец стоят в ряду под общими дугами: там плёнка с мотором. Баки вынесены из тени деревьев на солнце, иначе вода не прогреется.</p><div class="zones" id="zones"></div></div></div>
+  <div class="band water"><div class="in"><h2>Микро ферма: 3&nbsp;грядки, 1&nbsp;зона</h2><p class="lead" id="microp"></p><div class="zones" id="microbeds"></div></div></div>
+  <div class="band soil"><div class="in"><h2>Как автоматика решает, поливать ли</h2><p class="lead">Работает без сервера. Интернет нужен только для прогноза, пульт открывается в браузере телефона.</p><ul class="flow" id="flow"></ul></div></div>
+</section>
+
+<section class="view" id="v-notes" hidden>
+  <div class="band sky slim"><div class="in"><h1 class="big">Заметки</h1><dl class="fig row" id="sumfig"></dl></div></div>
+  <div class="band"><div class="in narrow">
+    <form id="noteform"><label for="note">Новая заметка</label><textarea id="note" rows="3" maxlength="4000" placeholder="Например: ведро наполнилось за 24 секунды"></textarea><button class="go" type="submit">Добавить</button></form>
+    <p id="nonotes" class="mute">Заметок пока нет. К товару заметку можно добавить в его карточке: она появится и здесь.</p>
+    <ul class="notes" id="notes"></ul>
+    <div class="rep"><button type="button" class="alt" id="report">Скопировать всё отчётом</button><p class="mute sm">Покупки, работы, замеры и заметки одним текстом.</p></div>
+    <pre id="reporttext" hidden></pre>
+    <p class="mute sm" id="place"></p>
+  </div></div>
+</section>
+</main>
+
+<footer class="foot"><div class="in"><p>Участки построены по снимкам со спутника, размеры проверьте рулеткой. Погода 2027 года – вероятности, а не прогноз по дням.</p></div></footer>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="shop.js"></script>
+<script src="pages.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="scene.js"></script>
+<script src="life.js"></script>
+<script src="cine.js"></script>
+<script src="farm.js"></script>
+</body>
+</html>

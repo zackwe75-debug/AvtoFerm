@@ -1,0 +1,4 @@
+firmware/secrets.yaml
+.esphome/
+__pycache__/
+node_modules/

@@ -1,0 +1,274 @@
+# Автоферма: 3 зоны огорода и микро ферма из тёплых баков + 4 зоны картофеля прямо из скважины.
+# С 6:00 глубинный насос поливает поле, в 19:00 маленький насос поливает огород и микро ферму, потом баки
+# наполняются на завтра. После 22:00 всё закрыто. Часы меняются в пульте, без перепрошивки.
+# Плата: ESP32-WROOM-32E, 8 реле, питание 7-30 В (без Modbus на самой плате).
+# Прошить первый раз:  esphome run avtoferm.yaml   (дальше - по Wi-Fi)
+
+substitutions:
+  timezone: "<+05>-5"        # UTC+5. Для UTC+6 написать "<+06>-6"
+  fill_max_min: "150"        # баки не наполнились за это время: стоп
+  fill_min_lpm: "10.0"       # кран на линии баков прикрыт до 20 л/мин; вдвое меньше - скважина не успевает
+  sec_per_min: "60.0f"
+  flow_grace_s: "60"         # столько терпим малый расход: насухую насос не работает
+  burst_grace_s: "180"       # столько терпим большой: пустая лента в начале полива заполняется до 90 секунд
+  pump_delay: 2s             # пауза между клапаном и насосом
+  valve_gap: 60s             # пауза между зонами. Насос на ней выключен: вода в трубе должна встать, иначе пуск рвёт вал
+  settle_ms: "70000"         # 2 × pump_delay + valve_gap + запас
+  film_move_time: 420s       # с запасом: мотор плёнки сам встаёт на концевике
+  # Импульсов на литр у датчика протока. У каждой модели своё число: см. docs/montazh.md, калибровка
+  flow_pulses_per_litre: "288.0"
+  # Скорость одна на весь кабель. Датчики почвы часто приходят на 4800, их перевести на 9600: датчик под плёнкой медленнее не умеет
+  soil_baud: "9600"
+  soil_reg_moisture: "0x0000"
+  soil_reg_temp: "0x0001"
+  soil_reg_ec: "0x0002"
+  alert_url: !secret alert_url   # куда слать аварии; пусто - никуда
+
+packages:
+  zones: !include zones.yaml
+  logic: !include logic.yaml
+
+esphome:
+  name: avtoferm
+  friendly_name: Автоферма
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s         # без роутера полив продолжает работать
+  ap:
+    ssid: "Avtoferma"
+    password: !secret ap_password
+
+captive_portal:
+
+# Пульт: http://avtoferm.local с телефона в той же сети
+web_server:
+  port: 80
+  version: 3
+  local: true                # пульт открывается и без интернета
+  auth:
+    type: digest
+    username: ferma
+    password: !secret web_password
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+time:
+  - platform: ds1307         # DS3231 совместима
+    id: rtc
+    timezone: ${timezone}
+    update_interval: never
+  - platform: sntp
+    id: ferma_time
+    timezone: ${timezone}
+    on_time_sync:
+      - ds1307.write_time: {id: rtc}
+    on_time:
+      - seconds: 0
+        minutes: "*"
+        then:
+          - lambda: |-
+              auto now = id(ferma_time).now();
+              if (now.hour == 0 && now.minute == 0) id(litres_today) = 0;
+              id(tick)->execute(now.hour, now.day_of_year);
+              id(film_tick)->execute(now.hour);
+
+# Сообщение об аварии на телефон, см. docs/montazh.md
+script:
+  - id: notify
+    mode: queued
+    max_runs: 3
+    parameters: {text: std::string}
+    then:
+      - if:
+          condition:
+            and:
+              - wifi.connected:
+              - lambda: return sizeof("${alert_url}") > 9;
+          then:
+            - http_request.post:
+                url: !lambda return "${alert_url}";
+                body: !lambda return text;
+
+# Прогноз на сегодня: дождь и самая холодная ночь. Адрес с координатами - в secrets.yaml
+http_request:
+  useragent: avtoferm
+  timeout: 10s
+
+# Часы DS3231 подхватываются сразу после включения, даже без интернета
+interval:
+  - interval: 1h
+    startup_delay: 2s
+    then:
+      - if:
+          condition:
+            lambda: return !id(ferma_time).now().is_valid();
+          then: [ds1307.read_time: {id: rtc}]
+  - interval: 3h
+    startup_delay: 90s
+    then:
+      # Старый прогноз хуже, чем никакого
+      - lambda: id(fc_rain) = id(fc_tmin) = NAN;
+      - if:
+          condition: {wifi.connected: }
+          then:
+            - http_request.get:
+                url: !secret forecast_url
+                capture_response: true
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code != 200) return;
+                        json::parse_json(body, [](JsonObject root) -> bool {
+                          JsonArray rain = root["daily"]["precipitation_sum"], cold = root["daily"]["temperature_2m_min"];
+                          if (rain.size() < 1 || cold.size() < 2) return false;
+                          id(fc_rain) = rain[0].as<float>();
+                          id(fc_tmin) = cold[1].as<float>();
+                          ESP_LOGI("poliv", "forecast: rain %.1f mm, night %.1f C", id(fc_rain), id(fc_tmin));
+                          return true;
+                        });
+
+switch:
+  - {platform: gpio, id: v1, pin: GPIO32, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: v2, pin: GPIO33, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: v3, pin: GPIO25, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: v4, pin: GPIO26, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: v5, pin: GPIO27, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: v6, pin: GPIO14, restore_mode: ALWAYS_OFF}
+  # GPIO12 проверяется при старте платы; на этой плате реле подтягивает его к земле
+  - {platform: gpio, id: v7, pin: {number: GPIO12, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF}
+  - {platform: gpio, id: well, pin: GPIO13, restore_mode: ALWAYS_OFF}  # контактор глубинного насоса
+  # Внешний модуль на 8 реле (заняты 5), срабатывание высоким уровнем
+  - {platform: gpio, id: booster, pin: GPIO18, restore_mode: ALWAYS_OFF}  # насос огорода, 24 В
+  - {platform: gpio, id: v8, pin: GPIO19, restore_mode: ALWAYS_OFF}       # клапан наполнения баков
+  - {platform: gpio, id: v9, pin: GPIO23, restore_mode: ALWAYS_OFF}       # клапан микро фермы
+  # Мотор плёнки, 24 В: оба реле выключены - стоит. interlock не даст включить их вместе.
+  # GPIO15 при старте платы на миг поднимается сам, поэтому на нём безопасное направление «закрыть»
+  - {platform: gpio, id: film_up, pin: {number: GPIO2, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF, interlock: [film_down]}
+  - {platform: gpio, id: film_down, pin: {number: GPIO15, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF, interlock: [film_up]}
+
+binary_sensor:
+  # Входы 35 и 36 без внутренней подтяжки: резистор 10 кОм к 3.3 В на каждый.
+  # Обрыв провода всегда читается как безопасный случай: «воды нет» и «баки полные».
+  - platform: gpio
+    id: tank_low
+    name: "Баки: вода есть"
+    pin: {number: GPIO35, inverted: true}   # контакт замкнут, пока вода выше поплавка
+    filters: [delayed_on_off: 5s]
+    on_release: [script.execute: tank_empty]
+  - platform: gpio
+    id: tank_full
+    name: "Баки полные"
+    pin: GPIO36                              # контакт размыкается, когда вода дошла до верха
+    filters: [delayed_on_off: 5s]
+    on_press: [script.execute: tank_filled]
+
+one_wire:
+  - {platform: gpio, id: bus_air, pin: GPIO4}
+  - {platform: gpio, id: bus_tank, pin: {number: GPIO5, ignore_strapping_warning: true}}
+
+uart:
+  tx_pin: GPIO17
+  rx_pin: GPIO16
+  baud_rate: ${soil_baud}
+
+modbus:
+
+modbus_controller:
+  - {id: s1, address: 1, update_interval: 60s}
+  - {id: s2, address: 2, update_interval: 60s}
+  - {id: s3, address: 3, update_interval: 60s}
+  - {id: s4, address: 4, update_interval: 60s}
+  - {id: s5, address: 5, update_interval: 60s}
+  - {id: s6, address: 6, update_interval: 60s}   # воздух под плёнкой
+  - {id: s7, address: 7, update_interval: 60s}   # почва на микро ферме
+
+sensor:
+  - platform: dallas_temp
+    id: air_temp
+    name: "Воздух"
+    one_wire_id: bus_air
+    update_interval: 60s
+  - platform: dallas_temp
+    id: tank_temp
+    name: "Вода в баках"
+    one_wire_id: bus_tank
+    update_interval: 60s
+  # Два датчика протока: у скважины и у насоса огорода. Логика смотрит на сумму: одновременно линии не работают
+  - platform: pulse_counter
+    id: flow_well
+    name: "Расход: скважина"
+    pin: GPIO34               # входы без подтяжки: резистор 10 кОм к 3.3 В на каждый
+    unit_of_measurement: "л/мин"
+    update_interval: 5s
+    accuracy_decimals: 1
+    filters:
+      - lambda: return x / ${flow_pulses_per_litre};
+  - platform: pulse_counter
+    id: flow_garden
+    name: "Расход: огород"
+    pin: GPIO39
+    unit_of_measurement: "л/мин"
+    update_interval: 5s
+    accuracy_decimals: 1
+    filters:
+      - lambda: return x / ${flow_pulses_per_litre};
+  - platform: template
+    id: flow
+    name: "Расход воды"
+    unit_of_measurement: "л/мин"
+    accuracy_decimals: 1
+    update_interval: 1s
+    lambda: |-
+      float a = id(flow_well).state, b = id(flow_garden).state;
+      return (std::isnan(a) ? 0.0f : a) + (std::isnan(b) ? 0.0f : b);
+  - platform: template
+    name: "Вода за сутки"
+    unit_of_measurement: "л"
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: return id(litres_today);
+  - platform: template
+    name: "Прогноз: дождь сегодня"
+    unit_of_measurement: "мм"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: return id(fc_rain);
+  - platform: template
+    name: "Прогноз: минимум ночью"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(fc_tmin);
+  # Модуль XY-MD02 отдаёт показания во входных регистрах
+  - {platform: modbus_controller, modbus_controller_id: s6, id: film_temp, name: "Под плёнкой: температура", register_type: read, address: 0x0001, value_type: S_WORD, unit_of_measurement: "°C", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s6, name: "Под плёнкой: влажность воздуха", register_type: read, address: 0x0002, value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 0, filters: [multiply: 0.1]}
+  # timeout: датчик молчит 10 минут -> "нет данных" -> зона поливается по норме
+  - {platform: modbus_controller, modbus_controller_id: s1, id: m1, name: "Огород 1: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s2, id: m2, name: "Огород 2: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s3, id: m3, name: "Огород 3: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s4, id: m4, name: "Картофель 1-2: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s5, id: m5, name: "Картофель 3-4: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s7, id: m6, name: "Микро ферма: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель: температура почвы", register_type: holding, address: "${soil_reg_temp}", value_type: S_WORD, unit_of_measurement: "°C", accuracy_decimals: 1, filters: [multiply: 0.1]}
+  # Солёность почвы: важен не сам показатель, а растёт ли он от недели к неделе
+  - {platform: modbus_controller, modbus_controller_id: s1, name: "Огород 1: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s2, name: "Огород 2: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s3, name: "Огород 3: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s4, name: "Картофель 1-2: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s5, name: "Картофель 3-4: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
+  - {platform: modbus_controller, modbus_controller_id: s7, name: "Микро ферма: соль", register_type: holding, address: "${soil_reg_ec}", value_type: U_WORD, unit_of_measurement: "мкСм/см", accuracy_decimals: 0}
