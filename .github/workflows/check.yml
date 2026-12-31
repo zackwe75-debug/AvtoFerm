@@ -14,8 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install shapely==2.1.2
+        with: { python-version: "3.13" }
+      - run: pip install shapely==2.2.0 numpy==2.6.0
       - run: python tools/model.py
       - name: Файлы в репозитории совпадают с расчётом
         run: git diff --exit-code
