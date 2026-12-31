@@ -1,22 +1,23 @@
 # Автоферма: 3 зоны огорода из тёплых баков + 4 зоны картофеля прямо из скважины.
-# Глубинный насос ночью поливает поле и доливает баки, маленький насос вечером поливает огород.
+# С 6:00 глубинный насос поливает поле, в 19:00 маленький насос поливает огород, потом баки
+# наполняются на завтра. После 22:00 всё закрыто. Часы меняются в пульте, без перепрошивки.
 # Плата: ESP32-WROOM-32E, 8 реле, питание 7-30 В (без Modbus на самой плате).
 # Прошить первый раз:  esphome run avtoferm.yaml   (дальше - по Wi-Fi)
 
 substitutions:
   timezone: "<+05>-5"        # UTC+5. Для UTC+6 написать "<+06>-6"
-  garden_hour: "19"          # огород: вода в баках нагрелась за день
-  field_hour: "22"           # картофель и наполнение баков: в июле до утра
   fill_max_min: "150"        # баки не наполнились за это время: стоп
   fill_min_lpm: "3.0"        # меньше при наполнении баков - значит, скважина не качает
   sec_per_min: "60.0f"
   flow_grace_s: "60"
   pump_delay: 2s             # пауза между клапаном и насосом
   valve_gap: 4s              # пауза между зонами, насос на ней выключен
+  settle_ms: "10000"         # 2 × pump_delay + valve_gap + запас
+  film_move_time: 240s       # с запасом: мотор плёнки сам встаёт на концевике
   # Импульсов на литр у датчика протока. У каждой модели своё число: см. docs/montazh.md, калибровка
   flow_pulses_per_litre: "288.0"
-  # Датчики почвы: сверить с паспортом продавца (часто 4800 или 9600)
-  soil_baud: "4800"
+  # Скорость одна на весь кабель. Датчики почвы часто приходят на 4800, их перевести на 9600: датчик под плёнкой медленнее не умеет
+  soil_baud: "9600"
   soil_reg_moisture: "0x0000"
   soil_reg_temp: "0x0001"
   soil_reg_ec: "0x0002"
@@ -81,25 +82,18 @@ time:
       - ds1307.write_time: {id: rtc}
     on_time:
       - seconds: 0
-        minutes: 0
-        hours: ${garden_hour}
+        minutes: "*"
         then:
-          - if:
-              condition: {switch.is_on: auto_on}
-              then: [script.execute: {id: start_cycle, job_id: 1}]
-      - seconds: 0
-        minutes: 0
-        hours: ${field_hour}
-        then:
-          - if:
-              condition: {switch.is_on: auto_on}
-              then: [script.execute: {id: start_cycle, job_id: 2}]
-      # Счётчик сбрасывается в полдень, чтобы не резать ночной полив пополам
-      - seconds: 0
-        minutes: 0
-        hours: 12
-        then:
-          - lambda: id(litres_today) = 0;
+          - lambda: |-
+              auto now = id(ferma_time).now();
+              if (now.hour == 0 && now.minute == 0) id(litres_today) = 0;
+              id(tick)->execute(now.hour, now.day_of_year);
+              id(film_tick)->execute(now.hour);
+
+# Прогноз на сегодня: дождь и самая холодная ночь. Адрес с координатами - в secrets.yaml
+http_request:
+  useragent: avtoferm
+  timeout: 10s
 
 # Часы DS3231 подхватываются сразу после включения, даже без интернета
 interval:
@@ -110,6 +104,29 @@ interval:
           condition:
             lambda: return !id(ferma_time).now().is_valid();
           then: [ds1307.read_time: {id: rtc}]
+  - interval: 3h
+    startup_delay: 90s
+    then:
+      # Старый прогноз хуже, чем никакого
+      - lambda: id(fc_rain) = id(fc_tmin) = NAN;
+      - if:
+          condition: {wifi.connected: }
+          then:
+            - http_request.get:
+                url: !secret forecast_url
+                capture_response: true
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code != 200) return;
+                        json::parse_json(body, [](JsonObject root) -> bool {
+                          JsonArray rain = root["daily"]["precipitation_sum"], cold = root["daily"]["temperature_2m_min"];
+                          if (rain.size() < 1 || cold.size() < 2) return false;
+                          id(fc_rain) = rain[0].as<float>();
+                          id(fc_tmin) = cold[1].as<float>();
+                          ESP_LOGI("poliv", "forecast: rain %.1f mm, night %.1f C", id(fc_rain), id(fc_tmin));
+                          return true;
+                        });
 
 switch:
   - {platform: gpio, id: v1, pin: GPIO32, restore_mode: ALWAYS_OFF}
@@ -121,9 +138,13 @@ switch:
   # GPIO12 проверяется при старте платы; на этой плате реле подтягивает его к земле
   - {platform: gpio, id: v7, pin: {number: GPIO12, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF}
   - {platform: gpio, id: well, pin: GPIO13, restore_mode: ALWAYS_OFF}  # контактор глубинного насоса
-  # Внешний модуль на 2 реле
+  # Внешний модуль на 4 реле, срабатывание высоким уровнем
   - {platform: gpio, id: booster, pin: GPIO18, restore_mode: ALWAYS_OFF}  # насос огорода, 24 В
   - {platform: gpio, id: v8, pin: GPIO19, restore_mode: ALWAYS_OFF}       # клапан наполнения баков
+  # Мотор плёнки, 24 В: оба реле выключены - стоит. interlock не даст включить их вместе.
+  # GPIO15 при старте платы на миг поднимается сам, поэтому на нём безопасное направление «закрыть»
+  - {platform: gpio, id: film_up, pin: {number: GPIO2, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF, interlock: [film_down]}
+  - {platform: gpio, id: film_down, pin: {number: GPIO15, ignore_strapping_warning: true}, restore_mode: ALWAYS_OFF, interlock: [film_up]}
 
 binary_sensor:
   # Входы 35 и 36 без внутренней подтяжки: резистор 10 кОм к 3.3 В на каждый.
@@ -158,6 +179,7 @@ modbus_controller:
   - {id: s3, address: 3, update_interval: 60s}
   - {id: s4, address: 4, update_interval: 60s}
   - {id: s5, address: 5, update_interval: 60s}
+  - {id: s6, address: 6, update_interval: 60s}   # воздух под плёнкой
 
 sensor:
   - platform: dallas_temp
@@ -170,21 +192,55 @@ sensor:
     name: "Вода в баках"
     one_wire_id: bus_tank
     update_interval: 60s
+  # Два датчика протока: у скважины и у насоса огорода. Логика смотрит на сумму: одновременно линии не работают
   - platform: pulse_counter
-    id: flow
-    name: "Расход воды"
-    pin: GPIO34               # вход без подтяжки: резистор 10 кОм к 3.3 В
+    id: flow_well
+    name: "Расход: скважина"
+    pin: GPIO34               # входы без подтяжки: резистор 10 кОм к 3.3 В на каждый
+    unit_of_measurement: "л/мин"
+    update_interval: 5s
+    accuracy_decimals: 1
+    filters:
+      - lambda: return x / ${flow_pulses_per_litre};
+  - platform: pulse_counter
+    id: flow_garden
+    name: "Расход: огород"
+    pin: GPIO39
     unit_of_measurement: "л/мин"
     update_interval: 5s
     accuracy_decimals: 1
     filters:
       - lambda: return x / ${flow_pulses_per_litre};
   - platform: template
+    id: flow
+    name: "Расход воды"
+    unit_of_measurement: "л/мин"
+    accuracy_decimals: 1
+    update_interval: 1s
+    lambda: |-
+      float a = id(flow_well).state, b = id(flow_garden).state;
+      return (std::isnan(a) ? 0.0f : a) + (std::isnan(b) ? 0.0f : b);
+  - platform: template
     name: "Вода за сутки"
     unit_of_measurement: "л"
     accuracy_decimals: 0
     update_interval: 30s
     lambda: return id(litres_today);
+  - platform: template
+    name: "Прогноз: дождь сегодня"
+    unit_of_measurement: "мм"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: return id(fc_rain);
+  - platform: template
+    name: "Прогноз: минимум ночью"
+    unit_of_measurement: "°C"
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: return id(fc_tmin);
+  # Модуль XY-MD02 отдаёт показания во входных регистрах
+  - {platform: modbus_controller, modbus_controller_id: s6, id: film_temp, name: "Под плёнкой: температура", register_type: read, address: 0x0001, value_type: S_WORD, unit_of_measurement: "°C", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
+  - {platform: modbus_controller, modbus_controller_id: s6, name: "Под плёнкой: влажность воздуха", register_type: read, address: 0x0002, value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 0, filters: [multiply: 0.1]}
   # timeout: датчик молчит 10 минут -> "нет данных" -> зона поливается по норме
   - {platform: modbus_controller, modbus_controller_id: s1, id: m1, name: "Огород 1: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
   - {platform: modbus_controller, modbus_controller_id: s2, id: m2, name: "Огород 2: влажность", register_type: holding, address: "${soil_reg_moisture}", value_type: U_WORD, unit_of_measurement: "%", accuracy_decimals: 1, filters: [multiply: 0.1, timeout: 10min]}
