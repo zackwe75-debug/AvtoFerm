@@ -1,0 +1,42 @@
+name: Проверка
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    name: Расчёт и геометрия
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install shapely==2.1.2
+      - run: python tools/model.py
+      - name: Файлы в репозитории совпадают с расчётом
+        run: git diff --exit-code
+
+  logic:
+    name: Симуляция полива
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install esphome==2026.12.3
+      - run: firmware/test.sh
+
+  esp32:
+    name: Сборка под ESP32
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install esphome==2026.12.3
+      - run: cp firmware/secrets.example.yaml firmware/secrets.yaml
+      - run: esphome compile firmware/avtoferm.yaml

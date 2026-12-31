@@ -1,0 +1,199 @@
+# Прогон логики полива на компьютере, без платы и воды:
+#   firmware/test.sh
+# Время сжато. Две независимые части (PART=1 и PART=2) идут одновременно, меньше минуты.
+# Код выхода 0 - все проверки прошли.
+
+substitutions:
+  sec_per_min: "0.07f"       # 26 мин -> 1 с, 88 мин -> 6 с
+  flow_grace_s: "3"
+  pump_delay: 1s
+  valve_gap: 2s
+  settle: 6s
+  # Как в июле, какой бы месяц ни был на часах компьютера
+  k_garden: "1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"
+  k_potato: "1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"
+
+packages:
+  zones: !include zones.yaml
+  logic: !include logic.yaml
+
+esphome:
+  name: ferma-test
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: setup_inputs
+      - delay: 1s
+      - if:
+          condition: {lambda: 'const char *p = getenv("PART"); return p != nullptr && p[0] == 50;'}
+          then: [script.execute: part2]
+          else: [script.execute: part1]
+
+host:
+
+logger:
+  level: INFO
+
+time:
+  - {platform: host, id: ferma_time}
+
+globals:
+  - {id: fails, type: int, initial_value: "0"}
+  - {id: real_flow, type: bool, initial_value: "true"}   # false: сценарий сам задаёт расход
+  - {id: overlap, type: bool, initial_value: "false"}
+  - {id: dry_run, type: bool, initial_value: "false"}
+  - {id: ran, type: int, initial_value: "0"}             # битовая маска отработавших зон
+
+switch:
+  - {platform: template, id: v1, optimistic: true}
+  - {platform: template, id: v2, optimistic: true}
+  - {platform: template, id: v3, optimistic: true}
+  - {platform: template, id: v4, optimistic: true}
+  - {platform: template, id: v5, optimistic: true}
+  - {platform: template, id: v6, optimistic: true}
+  - {platform: template, id: v7, optimistic: true}
+  - {platform: template, id: pump, optimistic: true}
+
+binary_sensor:
+  - {platform: template, id: tank_low, name: low, on_release: [script.execute: tank_empty]}
+  - {platform: template, id: tank_half, name: half, on_press: [script.execute: tank_refilled]}
+
+sensor:
+  - {platform: template, id: m1, name: m1, update_interval: never}
+  - {platform: template, id: m2, name: m2, update_interval: never}
+  - {platform: template, id: m3, name: m3, update_interval: never}
+  - {platform: template, id: m4, name: m4, update_interval: never}
+  - {platform: template, id: m5, name: m5, update_interval: never}
+  - {platform: template, id: air_temp, name: air, update_interval: never}
+  - {platform: template, id: flow, name: flow, update_interval: never}
+
+interval:
+  # Модель гидравлики: насос и клапан открыты - идёт норма зоны
+  - interval: 100ms
+    then:
+      - lambda: |-
+          switch_::Switch *v[7] = {id(v1), id(v2), id(v3), id(v4), id(v5), id(v6), id(v7)};
+          static const float norm[7] = {${z1_lpm}, ${z2_lpm}, ${z3_lpm}, ${z4_lpm}, ${z5_lpm}, ${z6_lpm}, ${z7_lpm}};
+          int open = 0; float q = 0;
+          for (int i = 0; i < 7; i++) if (v[i]->state) { open++; q = norm[i]; if (id(pump).state) id(ran) |= 1 << i; }
+          if (open > 1) id(overlap) = true;
+          if (id(pump).state && !id(tank_low).state) id(dry_run) = true;
+          if (id(real_flow)) id(flow).publish_state(id(pump).state && open ? q : 0);
+
+script:
+  - id: check
+    parameters: {ok: bool, what: std::string}
+    mode: queued
+    max_runs: 20
+    then:
+      - lambda: |-
+          if (!ok) id(fails)++;
+          printf("%s  %s   [состояние: %s]\n", ok ? "OK  " : "FAIL", what.c_str(), id(status).state.c_str());
+
+  - id: finish
+    then:
+      - delay: 1s
+      - wait_until: {condition: {lambda: 'return !id(pump).state && !id(ctl).active_valve().has_value() && !id(ctl).queued_valve().has_value();'}, timeout: 40s}
+      - delay: 1500ms
+
+  - id: setup_inputs
+    then:
+      - lambda: |-
+          id(tank_low).publish_state(true); id(tank_half).publish_state(true);
+          id(air_temp).publish_state(20);
+          for (auto *s : {id(m1), id(m2), id(m3), id(m4), id(m5)}) s->publish_state(40);
+
+  - id: part1
+    then:
+      - script.execute: start_cycle
+      - delay: 1s
+      - lambda: 'id(check)->execute(!id(pump).state && id(ran) == 0, "земля влажная: насос не включился");'
+
+      - lambda: 'id(air_temp).publish_state(1); id(m1).publish_state(10);'
+      - script.execute: start_cycle
+      - delay: 1s
+      - lambda: 'id(check)->execute(!id(pump).state && id(ran) == 0, "холод +1 °C: полив пропущен");'
+
+      - lambda: 'id(air_temp).publish_state(20); id(m2).publish_state(NAN); id(m4).publish_state(15);'
+      - script.execute: start_cycle
+      - delay: 1s
+      - lambda: 'id(check)->execute(id(v1).state && !id(pump).state, "клапан открылся раньше насоса");'
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute(id(ran) == 0b0011011, "полились сухие зоны 1, 4, 5 и зона 2 с молчащим датчиком, маска " + to_string(id(ran)));'
+      - lambda: 'id(check)->execute(!id(pump).state && !id(ctl).active_valve().has_value() && !id(fault), "цикл закончился сам, без аварии");'
+
+      - lambda: 'id(ran) = 0; id(potato_on).turn_off(); id(m1).publish_state(40); id(m2).publish_state(40);'
+      - script.execute: start_cycle
+      - delay: 2s
+      - lambda: 'id(check)->execute(id(ran) == 0 && !id(pump).state, "картофель выключен перед уборкой: сухие зоны 4-5 не поливаются");'
+      - lambda: 'id(potato_on).turn_on();'
+
+      - script.execute: start_cycle
+      - delay: 2s
+      - lambda: 'id(check)->execute(id(pump).state && id(v4).state, "зона 4 поливается");'
+      - lambda: 'id(tank_half).publish_state(false); id(tank_low).publish_state(false);'
+      - delay: 500ms
+      - lambda: 'id(check)->execute(!id(pump).state && id(ctl).paused_valve().has_value(), "бак опустел: насос встал, остаток времени сохранён");'
+      - delay: 6s
+      - lambda: 'id(check)->execute(!id(pump).state && !id(fault), "ждём воду, ложной аварии нет");'
+      - lambda: 'id(tank_low).publish_state(true);'
+      - delay: 1s
+      - lambda: 'id(check)->execute(!id(pump).state, "вода только на дне: рано продолжать");'
+      - lambda: 'id(tank_half).publish_state(true);'
+      - delay: 8s
+      - lambda: 'id(check)->execute(id(pump).state && id(v4).state, "бак наполнился: полив продолжился с той же зоны");'
+      - script.execute: finish
+      - script.wait: finish
+      - lambda: 'id(check)->execute(!id(pump).state && (id(ran) & 0b0011000) == 0b0011000 && !id(fault), "зоны 4 и 5 долиты");'
+      - script.execute: verdict
+
+  - id: part2
+    then:
+      - lambda: 'id(m4).publish_state(15);'
+      - lambda: 'id(ran) = 0;'
+      - script.execute: start_cycle
+      - delay: 5s
+      - lambda: 'id(tank_half).publish_state(false); id(tank_low).publish_state(false);'
+      - delay: 4s
+      - lambda: 'id(tank_low).publish_state(true); id(tank_half).publish_state(true);'
+      - delay: 9s
+      - lambda: 'id(check)->execute(id(pump).state && id(v5).state, "пауза в последние секунды зоны 4: зона 5 не потеряна");'
+      - script.execute: finish
+      - script.wait: finish
+
+      - lambda: 'id(tank_low).publish_state(false); id(tank_half).publish_state(false); id(ran) = 0;'
+      - script.execute: start_cycle
+      - delay: 1s
+      - lambda: 'id(check)->execute(!id(pump).state && id(waiting_water), "старт с пустым баком отложен");'
+      - lambda: 'id(tank_low).publish_state(true); id(tank_half).publish_state(true);'
+      - delay: 9s
+      - lambda: 'id(check)->execute(id(pump).state, "вода появилась: отложенный полив начался");'
+
+      - lambda: 'id(real_flow) = false; id(flow).publish_state(60);'
+      - delay: 5s
+      - lambda: 'id(check)->execute(id(fault) && !id(pump).state && !id(v4).state, "прорыв 60 л/мин: всё закрыто");'
+      - lambda: 'id(flow).publish_state(0);'
+      - script.execute: start_cycle
+      - delay: 3s
+      - lambda: 'id(check)->execute(!id(pump).state, "пока авария не сброшена, полив запрещён");'
+      - button.press: reset_alarm
+      - script.execute: start_cycle
+      - delay: 9s
+      - lambda: 'id(check)->execute(id(fault) && !id(pump).state, "насос крутит, воды нет: авария и стоп");'
+
+      - button.press: reset_alarm
+      - lambda: 'id(flow).publish_state(8);'
+      - delay: 5s
+      - lambda: 'id(check)->execute(id(fault), "течь при выключенном насосе замечена");'
+
+      - script.execute: verdict
+
+  - id: verdict
+    then:
+      - lambda: |-
+          id(check)->execute(!id(overlap), "ни разу не открылись два клапана сразу");
+          id(check)->execute(!id(dry_run), "насос ни разу не работал с пустым баком");
+          printf(id(fails) ? "ПРОВАЛЕНО: %d\n" : "ВСЕ ПРОВЕРКИ ПРОШЛИ\n", id(fails));
+          fflush(stdout);
+          exit(id(fails) ? 1 : 0);
